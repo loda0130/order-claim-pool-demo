@@ -1,6 +1,6 @@
-# 产品 Demo 母模板
+# 商家抢单池 Demo
 
-用于产品需求评审的静态网页模板，母模板版本见 [TEMPLATE_VERSION](TEMPLATE_VERSION)。[管理工作台](docs/index.html) 提供可直接改造的起始页，[组件库](docs/components.html) 用于查阅和操作标准组件。示例记录均为虚构数据，当前页面中的修改会在刷新后恢复。
+用于产品需求评审的静态网页 Demo。工作台可进入[商家抢单池](docs/index.html#pool)、[我的抢单](docs/index.html#mine)和[运营抢单池](docs/index.html#ops)。三处使用同一份浏览器内的虚构订单数据。刷新可继续上次演示，列表下方的「演示工具」可重置数据或推进时间。[组件库](docs/components.html)保留标准组件示例，母模板版本见 [TEMPLATE_VERSION](TEMPLATE_VERSION)。
 
 ## 母模板与业务子项目
 
@@ -50,7 +50,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## 样式和组件
 
-页面通过 `docs/styles.css` 加载布局和公共样式。设计 Token 位于 [ui/tokens.css](docs/ui/tokens.css)，基础组件样式位于 [ui/components.css](docs/ui/components.css)。开发时从 [组件库](docs/components.html) 选用现有结构，按 [设计规范](specs/DESIGN.md) 使用全宽工作区和紧凑控件。示例交互由 `docs/app.js` 提供。
+页面通过 `docs/styles.css` 加载布局和公共样式。设计 Token 位于 [ui/tokens.css](docs/ui/tokens.css)，基础组件样式位于 [ui/components.css](docs/ui/components.css)。开发时从 [组件库](docs/components.html) 选用现有结构，按 [设计规范](specs/DESIGN.md) 使用全宽工作区和紧凑控件。抢单交互入口为 `docs/claim-app.js`，组件库交互由 `docs/app.js` 提供。
 
 ## Git 协作
 

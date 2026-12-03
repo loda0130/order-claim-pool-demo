@@ -3,148 +3,151 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>电商管理后台</title>
+  <link rel="icon" href="data:,">
+  <title>商家抢单池 · 电商管理后台</title>
   <link rel="stylesheet" href="./styles.css">
-  <script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./claim.css">
+  <script type="module" src="./claim-app.js"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="container masthead-content">
       <span class="workspace-name">电商管理后台</span>
       <nav class="top-nav" aria-label="顶部导航">
-        <a href="#workspace" aria-current="page">工作台</a>
+        <a href="#pool" aria-current="page">抢单工作台</a>
         <a href="./components.html">组件库</a>
       </nav>
     </div>
   </header>
 
-  <div class="container workspace">
+  <div class="container workspace workspace-with-sidebar">
+    <aside class="sidebar panel">
+      <nav aria-label="抢单工作台导航">
+        <a href="#pool" data-view="pool">商家抢单池</a>
+        <a href="#mine" data-view="mine">我的抢单</a>
+        <a href="#ops" data-view="ops">运营抢单池</a>
+      </nav>
+    </aside>
     <main id="workspace" tabindex="-1">
       <div class="page-context">
         <nav class="breadcrumb" aria-label="面包屑">
-          <ol>
-            <li>电商管理后台</li>
-            <li aria-current="page">工作台</li>
-          </ol>
-        </nav>
-        <nav class="section-nav" aria-label="工作台导航">
-          <a href="#filters">筛选记录</a>
-          <a href="#records">记录列表</a>
+          <ol><li id="section-name">商家中心</li><li id="breadcrumb-page" aria-current="page">抢单池</li></ol>
         </nav>
       </div>
-      <div class="page-heading">
-        <h1>管理工作台</h1>
-        <div class="actions">
-          <button id="add-record" class="button button-primary" type="button">新增记录</button>
+      <div class="page-heading claim-page-heading">
+        <div>
+          <h1 id="page-title" tabindex="-1">商家抢单池</h1>
+          <p id="page-description" class="muted"></p>
         </div>
+        <label id="shop-field" class="field shop-field">当前店铺
+          <select id="shop-select"></select>
+        </label>
       </div>
 
-      <form id="filters" class="panel filters" aria-label="筛选记录">
-        <div class="filter-grid">
-          <label class="field" for="record-search">
-            记录名称
-            <input id="record-search" type="search" placeholder="输入记录名称">
-          </label>
-          <label class="field" for="status-filter">
-            状态
-            <select id="status-filter">
-              <option value="">全部状态</option>
-            </select>
-          </label>
-        </div>
-        <div class="filter-actions">
-          <button class="button button-secondary" type="reset">清除筛选</button>
-        </div>
-      </form>
+      <div id="status-tabs" class="status-tabs" role="group" hidden></div>
+      <form id="view-filters" class="panel filters" aria-label="筛选订单"></form>
 
-      <section id="records" class="panel" aria-labelledby="records-heading">
+      <section id="claim-records" class="panel" aria-labelledby="records-heading">
         <div class="panel-header">
           <div class="section-title">
-            <h2 id="records-heading">记录列表</h2>
-            <span id="record-count" class="count" aria-live="polite"></span>
+            <h2 id="records-heading">可抢商品</h2>
+            <span id="record-count" class="count"></span>
           </div>
+          <div id="batch-actions" class="actions" hidden></div>
         </div>
-
-        <div class="table-scroll" role="region" aria-label="记录列表数据" tabindex="0">
-          <table aria-labelledby="records-heading">
-            <thead>
-              <tr>
-                <th scope="col" class="name-column">记录名称</th>
-                <th scope="col">说明</th>
-                <th scope="col" class="status-column">状态</th>
-                <th scope="col" class="action-cell">操作</th>
-              </tr>
-            </thead>
-            <tbody id="record-rows"></tbody>
+        <div id="table-region" class="table-scroll claim-table" role="region" aria-labelledby="records-heading" tabindex="0">
+          <table>
+            <thead id="list-head"></thead>
+            <tbody id="list-body"></tbody>
           </table>
         </div>
-
         <div class="panel-footer">
-          <p id="feedback" class="feedback" role="status"></p>
-          <nav class="pagination" aria-label="记录分页">
+          <p id="view-feedback" class="feedback" role="status"></p>
+          <nav class="pagination" aria-label="订单分页">
             <button id="previous-page" class="button button-secondary" type="button">上一页</button>
-            <span id="page-position" aria-live="polite"></span>
+            <span id="page-position"></span>
             <button id="next-page" class="button button-secondary" type="button">下一页</button>
           </nav>
         </div>
       </section>
+
+      <details id="demo-controls" class="demo-controls panel">
+        <summary>演示工具</summary>
+        <div class="demo-content">
+          <p>订单、物流和退款均为虚构。演示数据保存在当前浏览器。</p>
+          <p id="demo-clock" class="muted"></p>
+          <div class="actions">
+            <button class="button button-secondary" type="button" data-action="advance" data-hours="1">时间推进 1 小时</button>
+            <button class="button button-secondary" type="button" data-action="advance" data-hours="24">时间推进 24 小时</button>
+            <button class="button button-secondary" type="button" data-action="reset-demo">重置演示数据</button>
+          </div>
+        </div>
+      </details>
+      <noscript><p>请启用 JavaScript 以操作抢单 Demo。</p></noscript>
     </main>
   </div>
 
-  <template id="record-row">
-    <tr>
-      <td><span class="record-name"></span><span class="record-id"></span></td>
-      <td class="record-description"></td>
-      <td><span class="badge"></span></td>
-      <td class="action-cell">
-        <div class="actions">
-          <button class="button button-edit" type="button" data-action="edit">编辑</button>
-          <button class="button button-delete" type="button" data-action="delete">删除</button>
+  <dialog id="claim-dialog" class="claim-dialog" aria-labelledby="claim-heading">
+    <form id="claim-form" class="dialog-layout" novalidate>
+      <header class="dialog-heading"><h2 id="claim-heading">选择 SKU 并确认接单</h2></header>
+      <div class="dialog-content claim-dialog-content">
+        <p id="claim-product" class="product-brief"></p>
+        <div class="table-scroll sku-table" role="region" aria-label="可抢 SKU 和数量" tabindex="0">
+          <table id="sku-rows">
+            <thead><tr>
+              <th class="selection-cell" scope="col">勾选</th>
+              <th scope="col">SKU / 规格</th>
+              <th class="numeric" scope="col">原定单价</th>
+              <th class="numeric" scope="col">剩余可抢</th>
+              <th scope="col">本次数量</th>
+              <th class="numeric" scope="col">金额</th>
+            </tr></thead>
+          </table>
         </div>
-      </td>
-    </tr>
-  </template>
-
-  <dialog id="edit-dialog" aria-labelledby="edit-heading">
-    <form id="edit-form">
-      <div class="dialog-heading">
-        <h2 id="edit-heading">编辑记录</h2>
-      </div>
-      <div class="form-fields">
-        <label class="field" for="edit-name">
-          记录名称
-          <input id="edit-name" name="name" required maxlength="60" autofocus>
+        <p id="claim-summary" class="claim-summary" role="status"></p>
+        <p id="claim-remainder" class="muted"></p>
+        <label class="field claim-phrase">请输入「确认接单」
+          <input id="claim-phrase" name="confirmation" type="text" autocomplete="off" maxlength="20">
         </label>
-        <label class="field" for="edit-status">
-          状态
-          <select id="edit-status" name="status" required></select>
-        </label>
-        <label class="field field-wide" for="edit-description">
-          说明
-          <textarea id="edit-description" name="description" rows="3" maxlength="120"></textarea>
-        </label>
-        <p id="form-error" class="field-wide feedback feedback-error" role="alert"></p>
+        <p id="claim-error" class="feedback feedback-error" role="alert"></p>
+        <details id="claim-demo" class="claim-demo">
+          <summary>模拟余量变化与到期</summary>
+          <div class="actions">
+            <button class="button button-secondary" type="button" data-action="compete">模拟其他商家先接单</button>
+            <button class="button button-secondary" type="button" data-action="claim-expire">推进到当前余量最早到期</button>
+          </div>
+          <p id="claim-demo-feedback" class="muted" role="status"></p>
+        </details>
       </div>
-      <div class="dialog-actions">
-        <button id="cancel-edit" class="button button-secondary" type="button">取消</button>
-        <button class="button button-primary" type="submit">保存</button>
-      </div>
+      <footer class="dialog-actions">
+        <button id="claim-all" class="button button-secondary" type="button" data-action="claim-all">一键全抢</button>
+        <button class="button button-secondary" type="button" data-action="close-dialog">返回</button>
+        <button id="submit-claim" class="button button-primary" type="submit">确认接单</button>
+      </footer>
     </form>
   </dialog>
 
-  <dialog id="confirm-dialog" aria-labelledby="confirm-heading" aria-describedby="confirm-message confirm-warning">
-    <form method="dialog">
-      <div class="dialog-heading">
-        <h2 id="confirm-heading">删除记录</h2>
-      </div>
+  <dialog id="details-dialog" class="details-dialog" aria-labelledby="details-heading">
+    <div class="dialog-layout">
+      <header class="dialog-heading"><h2 id="details-heading"></h2></header>
+      <div id="details-body" class="dialog-content detail-content"></div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-action="close-dialog" autofocus>返回</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="action-heading" aria-describedby="action-message">
+    <form id="action-form" class="dialog-layout">
+      <header class="dialog-heading"><h2 id="action-heading"></h2></header>
       <div class="confirm-body">
-        <p id="confirm-message"></p>
-        <p id="confirm-warning" class="feedback feedback-warning">删除后，本次会话中无法恢复。</p>
+        <p id="action-message"></p>
+        <p id="action-error" class="feedback feedback-error" role="alert"></p>
       </div>
-      <div class="dialog-actions">
-        <button class="button button-secondary" type="submit" value="cancel" autofocus>取消</button>
-        <button id="confirm-delete" class="button button-danger" type="button">确认删除</button>
-      </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-action="close-dialog" autofocus>返回</button>
+        <button id="submit-action" class="button button-primary" type="submit"></button>
+      </footer>
     </form>
   </dialog>
 </body>
