@@ -8,6 +8,21 @@ export const shops = {
 
 export const countries = { DE: "德国", FR: "法国", ES: "西班牙", IT: "意大利" };
 
+// Keep displayed order numbers stable for existing browser data.
+const originalOrderSuffixes = new Map([
+  ["DEMO-S011", "64602"], ["DEMO-S012", "64428"], ["DEMO-S013", "48805"],
+  ["DEMO-S014", "12095"], ["DEMO-S015", "82128"], ["DEMO-S016", "32452"],
+  ["DEMO-S017", "77772"], ["DEMO-S018", "65480"], ["DEMO-S019", "82514"],
+  ["DEMO-S020", "56253"], ["DEMO-S021", "26984"], ["DEMO-S022", "14698"],
+  ["DEMO-S023", "98016"], ["DEMO-S024", "48451"], ["DEMO-S025", "53607"],
+  ["DEMO-S026", "67701"], ["DEMO-S027", "41270"], ["DEMO-S028", "90400"],
+]);
+
+export function originalOrderNumber({ id }) {
+  const suffix = originalOrderSuffixes.get(id);
+  return suffix ? `G202612030319048024${suffix}` : id;
+}
+
 export const products = {
   cup: { id: "81230001", name: "便携保温杯", category: ["家居生活", "餐饮具", "保温杯"], image: "cup-white", similar: { b: 98, c: 93 } },
   box: { id: "81230002", name: "双层密封饭盒", category: ["家居生活", "餐饮具", "饭盒"], image: "box", similar: { b: 91, c: 96 } },

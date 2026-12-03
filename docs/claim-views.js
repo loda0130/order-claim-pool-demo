@@ -1,4 +1,4 @@
-import { countries, HOUR, products, shops, similarSpecs, skus } from "./claim-data.js";
+import { countries, HOUR, originalOrderNumber, products, shops, similarSpecs, skus } from "./claim-data.js";
 import { totals } from "./claim-model.js";
 
 export const statuses = { pending: "待发货", shipped: "已发货", signed: "已签收", cancelled: "已取消" };
@@ -92,14 +92,14 @@ export function filterMine(order, filters) {
 }
 
 export function filterSources(source, filters) {
-  return includes(source.id, filters.source) && includes(source.merchant, filters.merchant)
+  return includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant)
     && equals(source.reason, filters.reason) && equals(source.country, filters.country);
 }
 
 export function filterClaimed(order, sources, filters) {
   return includes(order.id, filters.order) && includes(shops[order.shop].name, filters.shop)
     && equals(order.country, filters.country)
-    && sources.some((source) => includes(source.id, filters.source) && includes(source.merchant, filters.merchant));
+    && sources.some((source) => includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant));
 }
 
 export const sub = (value) => `<span class="record-id">${value}</span>`;
@@ -164,16 +164,16 @@ export function tableHead(mode) {
       ["可抢金额", "numeric"], ["剩余时间 / 时限", "time-column"], ["操作", "action-cell"]],
     mine: [[selectionBox("page", "选择本页待发货订单", false), "selection-cell"], ["承接单 / 接单时间", "order-column"],
       ["商品 / 规格", "product-column"], "目的国", ["金额 / 件数", "numeric"], ["发货 / 物流", "shipping-column"], ["操作", "action-cell"]],
-    pending: [["原订单号", "order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
+    pending: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
       ["剩余金额 / 件数", "numeric"], ["截止 / 剩余时间", "time-column"], ["操作", "action-cell"]],
-    expired: [["原订单号", "order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
+    expired: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
       ["过期金额 / 件数", "numeric"], ["到期时间", "time-column"], "退款状态", ["操作", "action-cell"]],
   };
   if (mode !== "claimed") return `<tr>${columns(sets[mode])}</tr>`;
   return `<tr class="grouped-head"><th scope="col" rowspan="2" class="product-column">商品 / 目的国</th>
     <th scope="colgroup" colspan="2">来源</th><th scope="colgroup" colspan="2">承接</th>
     <th scope="colgroup" colspan="2">履约</th><th scope="col" rowspan="2" class="action-cell">操作</th></tr>
-    <tr>${columns([["原订单", "order-column"], "原商家", ["承接单 / 接单时间", "order-column"], ["金额 / 件数", "numeric"],
+    <tr>${columns(["原订单", "原商家", ["承接单 / 接单时间", "order-column"], ["金额 / 件数", "numeric"],
       ["最晚上网时间", "time-column"], ["发货 / 物流", "shipping-column"]])}</tr>`;
 }
 
@@ -203,7 +203,7 @@ export function mineRow(order, selected) {
 
 export function sourceRow(source, mode, now) {
   const expired = mode === "expired";
-  return `<tr><td><span class="record-name">${source.id}</span></td>
+  return `<tr><td><span class="record-name">${originalOrderNumber(source)}</span></td>
     <td>${source.merchant}${sub(source.owner)}</td>
     <td>${source.reason}</td><td>${productCell(source.product, source.items, { showProductId: true })}</td><td>${countryText(source.country)}</td>
     ${amountCell(source.items, source.currency)}<td>${stamp(source.expiresAt)}${expired ? "" : sub(deadline(source.expiresAt, now))}</td>
@@ -213,7 +213,7 @@ export function sourceRow(source, mode, now) {
 
 export function claimedRow(order, sources) {
   return `<tr><td>${productCell(order.product, order.items)}${sub(countryText(order.country))}</td>
-    <td>${sources.map((source) => source.id).join("<br>")}</td>
+    <td>${sources.map(originalOrderNumber).join("<br>")}</td>
     <td>${[...new Set(sources.map(({ merchant }) => merchant))].join("<br>")}</td>
     <td><span class="record-name">${order.id}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
     ${amountCell(order.items, order.currency)}<td>${stamp(order.shipBy)}</td><td>${statusCell(order)}</td>
@@ -250,7 +250,7 @@ export function poolDetails(group) {
 
 export function sourceDetails(source, now) {
   return detailsList([
-    ["原订单号", source.id], ["原商家 / 负责人", `${source.merchant} / ${source.owner}`], ["入池原因", source.reason],
+    ["原订单号", originalOrderNumber(source)], ["原商家 / 负责人", `${source.merchant} / ${source.owner}`], ["入池原因", source.reason],
     ["商品 ID", products[source.product].id],
     ["支付时间", stamp(source.paidAt)], ["入池时间", stamp(source.addedAt)], ["到期时间", stamp(source.expiresAt)],
     ["最晚上网时间", stamp(source.shipBy)], ["抢单状态", source.claimId ? "已承接" : source.expiresAt <= now ? "已过期 · 模拟退款待处理" : "待抢"],
@@ -263,7 +263,7 @@ export function orderDetails(order, sources) {
   if (order.refund) entries.push(["模拟退款", order.refund]);
   const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
     ["原定单价", "numeric"], ["数量", "numeric"], ["金额", "numeric"]],
-  sources.flatMap((source) => source.items.map((line) => `<tr><td>${source.id}</td><td>${source.merchant}${sub(source.owner)}</td>
+    sources.flatMap((source) => source.items.map((line) => `<tr><td>${originalOrderNumber(source)}</td><td>${source.merchant}${sub(source.owner)}</td>
     <td>${skus[line.sku].name}</td>${numeric(money(line.price, source.currency))}${numeric(`${line.quantity} 件`)}
     ${numeric(money(line.price * line.quantity, source.currency))}</tr>`))) : "";
   return detailsList(entries) + itemDetails(order.product, countryText(order.country), order.currency, order.items, "承接件数") + allocations;

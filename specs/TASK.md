@@ -54,3 +54,8 @@
 - 商家列表将「原定单价」改为「抢单单价」，每个规格前的缩略图可直接打开对应图片预览。重绘九张虚构 SKU 图片，预览分辨率为 288×288。
 - Windows Chrome 通过本地 HTTP 验证两张运营表的列、详情和筛选空态，以及白色／蓝色规格与预览图片的一致性。核对 1440、800、480px、Enter 打开、Esc 关闭、关闭后的焦点恢复，以及模拟项目子路径下的图片资源。9 组规则回归和 JavaScript 语法检查均通过。
 - 修改文件包括 `docs/claim-data.js`、`docs/claim-views.js`、`docs/claim-app.js`、`docs/claim.css`、`docs/assets/claim/` 下的九张 SKU 图片，以及 `specs/PRD.md`、`specs/DESIGN.md`、`specs/TASK.md`、`specs/CHANGELOG.md`。
+
+## 2026-12-03 · 运营原订单号
+
+- 为 18 笔虚构原单分配稳定的五位数字尾号。运营待抢、已抢、过期的列表、查询和详情共用同一编号。已有演示记录直接显示新编号，并继续使用原有内部关联。
+- Node.js 24.22.3 语法检查及针对性断言通过，覆盖位数与唯一性、重新初始化、三种列表与详情、编号查询及原单承接关联。macOS 上使用 Codex 内置浏览器通过本地 HTTP 核对三个页签的查询和详情。
