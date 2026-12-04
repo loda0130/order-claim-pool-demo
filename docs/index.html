@@ -6,8 +6,18 @@
   <link rel="icon" href="data:,">
   <title>商家抢单池 · 电商管理后台</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./claim.css">
-  <script type="module" src="./claim-app.js"></script>
+  <link rel="stylesheet" href="./claim.css?v=single-order-5">
+  <!-- Keep the entry and its imports on the same revision when updating the preview. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "./claim-data.js": "./claim-data.js?v=single-order-5",
+        "./claim-model.js": "./claim-model.js?v=single-order-5",
+        "./claim-views.js": "./claim-views.js?v=single-order-5"
+      }
+    }
+  </script>
+  <script type="module" src="./claim-app.js?v=single-order-5"></script>
 </head>
 <body>
   <header class="masthead">
@@ -50,7 +60,7 @@
       <section id="claim-records" class="panel" aria-labelledby="records-heading">
         <div class="panel-header">
           <div class="section-title">
-            <h2 id="records-heading">可抢商品</h2>
+            <h2 id="records-heading">可抢订单</h2>
             <span id="record-count" class="count"></span>
           </div>
           <div id="batch-actions" class="actions" hidden></div>
@@ -92,36 +102,29 @@
     <form id="claim-form" class="dialog-layout" novalidate>
       <header class="dialog-heading"><h2 id="claim-heading">选择 SKU 并确认接单</h2></header>
       <div class="dialog-content claim-dialog-content">
-        <p id="claim-product" class="product-brief"></p>
-        <div class="table-scroll sku-table" role="region" aria-label="可抢 SKU 和数量" tabindex="0">
-          <table id="sku-rows">
-            <thead><tr>
-              <th class="selection-cell" scope="col">勾选</th>
-              <th scope="col">SKU / 规格</th>
-              <th class="numeric" scope="col">原定单价</th>
-              <th class="numeric" scope="col">剩余可抢</th>
-              <th scope="col">本次数量</th>
-              <th class="numeric" scope="col">金额</th>
-            </tr></thead>
-          </table>
-        </div>
-        <p id="claim-summary" class="claim-summary" role="status"></p>
-        <p id="claim-remainder" class="muted"></p>
+        <section class="claim-original" aria-labelledby="claim-original-heading">
+          <h3 id="claim-original-heading">原订单 SKU</h3>
+          <div id="claim-product"></div>
+        </section>
+        <fieldset id="claim-options" class="claim-options">
+          <legend>选择本店履约 SKU</legend>
+          <p id="claim-listing" class="muted"></p>
+          <div id="sku-rows" class="sku-choices"></div>
+        </fieldset>
         <label class="field claim-phrase">请输入「确认接单」
           <input id="claim-phrase" name="confirmation" type="text" autocomplete="off" maxlength="20">
         </label>
         <p id="claim-error" class="feedback feedback-error" role="alert"></p>
         <details id="claim-demo" class="claim-demo">
-          <summary>模拟余量变化与到期</summary>
+          <summary>模拟其他商家接单与到期</summary>
           <div class="actions">
             <button class="button button-secondary" type="button" data-action="compete">模拟其他商家先接单</button>
-            <button class="button button-secondary" type="button" data-action="claim-expire">推进到当前余量最早到期</button>
+            <button class="button button-secondary" type="button" data-action="claim-expire">推进到这笔订单到期</button>
           </div>
           <p id="claim-demo-feedback" class="muted" role="status"></p>
         </details>
       </div>
       <footer class="dialog-actions">
-        <button id="claim-all" class="button button-secondary" type="button" data-action="claim-all">一键全抢</button>
         <button class="button button-secondary" type="button" data-action="close-dialog">返回</button>
         <button id="submit-claim" class="button button-primary" type="submit">确认接单</button>
       </footer>
@@ -143,6 +146,9 @@
       <header class="dialog-heading"><h2 id="action-heading"></h2></header>
       <div class="confirm-body">
         <p id="action-message"></p>
+        <label id="tracking-field" class="field" hidden>物流单号
+          <input id="tracking-number" name="tracking-number" type="text" maxlength="64" autocomplete="off">
+        </label>
         <p id="action-error" class="feedback feedback-error" role="alert"></p>
       </div>
       <footer class="dialog-actions">

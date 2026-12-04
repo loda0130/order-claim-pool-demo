@@ -28,21 +28,24 @@
 .tab-count { margin-inline-start: 3px; color: inherit; font-variant-numeric: tabular-nums; }
 
 .claim-table table { min-width: 920px; }
-.claim-table[data-mode="mine"] table { min-width: 1000px; }
+.claim-table[data-mode="mine"] table { min-width: 1080px; }
 .claim-table[data-mode="claimed"] table { min-width: 1150px; }
 .claim-table[data-mode="pending"] table { min-width: 1050px; }
 .claim-table[data-mode="expired"] table { min-width: 1170px; }
 .claim-table .product-column { width: 25%; }
+.claim-table[data-mode="pool"] .product-column { width: 34%; }
+.claim-table[data-mode="pool"] .similar-column { width: 20%; }
+.claim-table .destination-column { width: 21%; }
 .claim-table[data-mode="claimed"] .product-column { width: 21%; }
 .claim-table:is([data-mode="pending"], [data-mode="expired"]) .product-column { width: 22%; }
 .claim-table:is([data-mode="pending"], [data-mode="expired"]) th.numeric { width: 114px; }
-.claim-table .similar-column { width: 10%; }
-.claim-table .price-column { width: 18%; }
 .claim-table .order-column,
 .claim-table .source-order-column,
 .claim-table[data-mode="claimed"] :is(.claimed-source-order-column, .claimed-order-column) { width: 204px; }
 .claim-table .merchant-column { width: 12%; }
 .claim-table .time-column, .claim-table .shipping-column { width: 16%; }
+.claim-table .settlement-column { width: 12%; }
+.shipping-cell [data-action="logistics"] { white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .claim-table .action-cell { width: 102px; padding-inline-end: 14px; }
 .claim-table td { padding-block: 9px; }
 .claim-table [data-deadline] { display: inline-block; font-weight: var(--weight-emphasis); }
@@ -50,9 +53,6 @@
 .grouped-head th[colspan] { text-align: center; border-inline-start: 1px solid var(--color-line); }
 .table-scroll .grouped-head th[rowspan] { vertical-align: middle; }
 .table-scroll .grouped-head th, .grouped-head + tr th { padding-block: 7px; }
-.sku-price-row { display: flex; align-items: center; gap: 7px; }
-.sku-price-row + .sku-price-row { margin-top: 4px; }
-.sku-unit-price { white-space: nowrap; }
 .sku-image-button {
   display: block;
   flex: none;
@@ -63,13 +63,15 @@
   cursor: zoom-in;
 }
 .sku-image-button:hover .thumbnail { border-color: var(--color-primary); }
-.pool-countries { display: flex; flex-wrap: wrap; gap: 4px; }
-.pool-countries span {
-  padding: 1px 6px;
-  border-radius: var(--radius-tag);
-  background: var(--color-soft);
-  white-space: nowrap;
+.original-sku { display: flex; align-items: center; gap: 12px; }
+.quantity-highlight {
+  color: color-mix(in srgb, var(--color-danger) 75%, var(--color-text));
+  font-weight: 700;
 }
+.original-income { margin-top: 5px; color: var(--color-text); }
+.original-income strong { margin-inline-start: 4px; color: #1769bb; }
+.destination-cell .record-id { overflow-wrap: anywhere; }
+.claim-table[data-mode="pool"] td { vertical-align: middle; padding-block: 12px; }
 .badge-info { color: #1769bb; background: var(--color-primary-soft); }
 
 .item-cell {
@@ -96,6 +98,7 @@
 
 .claim-dialog, .details-dialog { width: min(860px, calc(100% - 32px)); }
 .details-dialog.sku-preview-dialog { width: min(420px, calc(100% - 32px)); }
+.details-dialog.compare-dialog { width: min(980px, calc(100% - 32px)); }
 .sku-preview { display: grid; justify-items: center; gap: 8px; margin: 0; }
 .sku-preview img {
   display: block;
@@ -120,43 +123,52 @@
   padding: 16px 20px;
 }
 
-.product-brief { font-weight: var(--weight-emphasis); }
-.claim-summary {
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  background: var(--color-primary-soft);
-  color: #1769bb;
-  font-weight: var(--weight-emphasis);
+.claim-original {
+  padding: 12px;
+  border-radius: var(--radius-panel);
+  background: var(--color-soft);
 }
-
-.sku-table { border: 1px solid var(--color-line); border-radius: var(--radius-control); }
-.sku-table table { min-width: 620px; }
-.sku-table .selection-cell { width: 48px; }
-.sku-table th:nth-child(2) { width: 26%; }
-.sku-table th:nth-child(5) { width: 136px; }
-.sku-table td { vertical-align: middle; padding-block: 8px; }
-.sku-table tr:last-child td { border-bottom: 0; }
-.sku-table .claim-country-heading th {
-  padding-block: 6px;
-  border-block-start: 1px solid var(--color-line);
-  background: var(--color-primary-soft);
-}
-.claim-country-heading .muted { margin-inline-start: 10px; font-weight: normal; }
-#claim-all { margin-inline-end: auto; }
-.stepper { display: flex; gap: 3px; align-items: center; }
-.stepper .button { min-height: 28px; min-width: 28px; padding: 1px 4px; }
-.stepper input {
+.claim-original h3, .comparison-grid h3, .comparison-grid h4 { margin: 0 0 8px; font-size: 13px; }
+.claim-original .detail-grid { display: block; margin-top: 8px; }
+.claim-original .detail-grid dt, .claim-original .detail-grid dd { display: inline; }
+.claim-original .detail-grid dd { margin-inline-start: 6px; }
+.claim-options { min-width: 0; margin: 0; padding: 8px 0 0; border: 0; }
+.claim-options legend { padding: 0; font-weight: var(--weight-emphasis); }
+.sku-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
+.sku-choice {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
   min-width: 0;
-  width: 44px;
-  height: 28px;
-  padding-inline: 3px;
+  padding: 10px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-control);
-  color: var(--color-text);
   text-align: center;
+  cursor: pointer;
 }
-.stepper input:disabled { background: var(--color-soft); color: var(--color-muted); }
-.stepper input[aria-invalid="true"] { border-color: var(--color-danger); }
+.sku-choice input { position: absolute; inset: 7px auto auto 7px; margin: 0; accent-color: var(--color-primary); }
+.sku-choice:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.sku-choice:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.claim-options:disabled .sku-choice { opacity: .65; cursor: default; }
+.comparison-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }
+.comparison-original {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  padding: 12px;
+  border-radius: var(--radius-panel);
+  background: var(--color-soft);
+}
+.comparison-name { margin-bottom: 12px; font-weight: var(--weight-emphasis); }
+.comparison-name .record-id { display: inline; margin-inline-start: 6px; font-weight: normal; }
+.comparison-catalog > h4 { margin-top: 16px; }
+.comparison-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; max-width: 440px; }
+.comparison-figure { max-width: 440px; margin: 0; }
+.comparison-original .comparison-figure { max-width: 250px; }
+.comparison-figure img { display: block; width: 100%; height: auto; border-radius: var(--radius-control); border: 1px solid var(--color-line); }
+.comparison-figure figcaption { margin-top: 5px; color: var(--color-muted); font-size: var(--font-table); overflow-wrap: anywhere; }
 .claim-phrase input { max-width: 280px; }
 .claim-demo .actions { margin: 7px 0; }
 .confirm-body { overflow-y: auto; }
@@ -194,16 +206,11 @@
   .workspace-with-sidebar .sidebar a { padding-inline: 7px; }
   .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .claim-dialog-content, .detail-content, .dialog-heading, .dialog-actions { padding-inline: 12px; }
-  .sku-table table { min-width: 445px; }
-  .sku-table th, .sku-table td { padding-inline: 6px; }
-  .sku-table .selection-cell { width: 36px; }
-  .sku-table th:nth-child(2) { width: 106px; }
-  .sku-table th:nth-child(5) { width: 114px; }
-  .stepper input { width: 36px; }
+  .comparison-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .comparison-original { position: static; }
+  .comparison-original .comparison-figure { max-width: 150px; }
 }
 
 @media (pointer: coarse) {
-  .stepper .button, .stepper input { min-height: 36px; }
-  .stepper input { font-size: 16px; }
   .row-actions .button-primary { min-height: 36px; }
 }

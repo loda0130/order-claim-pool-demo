@@ -37,14 +37,14 @@ export function newClaimOrderNumber(issued) {
 }
 
 export const products = {
-  cup: { id: "81230001", name: "便携保温杯", category: ["家居生活", "餐饮具", "保温杯"], image: "cup-white", similar: { b: 98, c: 93 } },
-  box: { id: "81230002", name: "双层密封饭盒", category: ["家居生活", "餐饮具", "饭盒"], image: "box", similar: { b: 91, c: 96 } },
-  glass: { id: "81230003", name: "耐热玻璃水杯", category: ["家居生活", "餐饮具", "玻璃杯"], image: "glass", similar: { b: 87, c: 82 } },
-  bowl: { id: "81230004", name: "素色陶瓷碗", category: ["家居生活", "餐饮具", "碗碟"], image: "bowl", similar: { b: 82, c: 89 } },
-  tray: { id: "81230005", name: "竹制收纳托盘", category: ["家居生活", "居家收纳", "托盘"], image: "tray", similar: { b: 76, c: 78 } },
-  jar: { id: "81230006", name: "密封储物罐", category: ["家居生活", "居家收纳", "储物罐"], image: "jar", similar: { b: 73 } },
-  towel: { id: "81230007", name: "棉质方巾", category: ["家居生活", "家纺", "方巾"], image: "towel", similar: {} },
-  rope: { id: "81230008", name: "可调节训练跳绳", category: ["运动户外", "健身训练", "跳绳"], image: "rope", similar: { d: 95 } },
+  cup: { id: "81230001", name: "便携保温杯", category: ["家居生活", "餐饮具", "保温杯"], image: "cup-white" },
+  box: { id: "81230002", name: "双层密封饭盒", category: ["家居生活", "餐饮具", "饭盒"], image: "box" },
+  glass: { id: "81230003", name: "耐热玻璃水杯", category: ["家居生活", "餐饮具", "玻璃杯"], image: "glass" },
+  bowl: { id: "81230004", name: "素色陶瓷碗", category: ["家居生活", "餐饮具", "碗碟"], image: "bowl" },
+  tray: { id: "81230005", name: "竹制收纳托盘", category: ["家居生活", "居家收纳", "托盘"], image: "tray" },
+  jar: { id: "81230006", name: "密封储物罐", category: ["家居生活", "居家收纳", "储物罐"], image: "jar" },
+  towel: { id: "81230007", name: "棉质方巾", category: ["家居生活", "家纺", "方巾"], image: "towel" },
+  rope: { id: "81230008", name: "可调节训练跳绳", category: ["运动户外", "健身训练", "跳绳"], image: "rope" },
 };
 
 export const skus = {
@@ -57,17 +57,97 @@ export const skus = {
   jar: { name: "透明 / 500ml", image: "jar" },
   cotton: { name: "浅灰 / 30cm", image: "towel" },
   rope: { name: "深蓝 / 2.8m", image: "rope" },
+  sage: { name: "灰绿 / 500ml", image: "match-cup" },
+  blush: { name: "浅粉 / 双层", image: "match-box" },
+  frosted: { name: "雾灰 / 300ml", image: "match-glass" },
+  greenBowl: { name: "浅绿 / 直径 15cm", image: "match-bowl" },
+  violetRope: { name: "紫灰 / 2.8m", image: "match-rope" },
 };
 
-export const similarSpecs = {
-  cup: "灰绿 / 500ml",
-  box: "浅粉 / 双层",
-  glass: "雾灰 / 300ml",
-  bowl: "浅绿 / 直径 15cm",
-  tray: "浅木色 / 中号",
-  jar: "雾白 / 500ml",
-  rope: "紫灰 / 2.8m",
+const listingSamples = [
+  ["83210001", "b", "cup", "match-cup", ["white", "blue", "sage"]],
+  ["83220001", "c", "cup", "cup-blue", ["white", "blue"]],
+  ["83210002", "b", "box", "match-box", ["ivory", "blush"]],
+  ["83220002", "c", "box", "box", ["ivory", "blush"]],
+  ["83210003", "b", "glass", "match-glass", ["clear", "frosted"]],
+  ["83210004", "b", "bowl", "match-bowl", ["ceramic", "greenBowl"]],
+  ["83210005", "b", "tray", "match-tray", ["bamboo"]],
+  ["83210006", "b", "jar", "match-jar", ["jar"]],
+  ["83230008", "d", "rope", "match-rope", ["rope", "violetRope"]],
+];
+
+export const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options]) => [
+  id, { id, shop, product, image, skus: options, detail: `detail-${product}` },
+]));
+
+// Recorded same-product results from the simulated image matching at cancellation.
+const matchesBySku = {
+  white: { "83210001": 98, "83220001": 96 },
+  blue: { "83210001": 97, "83220001": 94 },
+  ivory: { "83210002": 94, "83220002": 98 },
+  clear: { "83210003": 93 },
+  ceramic: { "83210004": 92 },
+  bamboo: { "83210005": 90 },
+  jar: { "83210006": 89 },
+  rope: { "83230008": 96 },
 };
+
+// Illustrative routing areas and order-level coupon / promotion amounts, in cents.
+const areas = {
+  DE: ["巴伐利亚州", "慕尼黑", "米尔贝茨霍芬区", "80807"],
+  FR: ["布列塔尼大区", "坎佩尔", "凯尔方特恩区", "29000"],
+  ES: ["加利西亚自治区", "圣地亚哥-德孔波斯特拉", "丰蒂尼亚斯区", "15707"],
+  IT: ["拉齐奥大区", "罗马", "蒙特韦尔德区", "00152"],
+};
+const differentAreas = {
+  "DEMO-S012": ["石勒苏益格-荷尔斯泰因州", "韦斯特兰", "叙尔特岛", "25980"],
+  "DEMO-S027": ["科西嘉大区", "阿雅克肖", "老城区", "20000"],
+};
+const sourceDiscounts = {
+  "DEMO-S011": [500, 450],
+  "DEMO-S012": [100, 300],
+  "DEMO-S013": [250, 0],
+  "DEMO-S014": [100, 0],
+  "DEMO-S015": [150, 200],
+  "DEMO-S016": [100, 40],
+  "DEMO-S017": [200, 75],
+  "DEMO-S019": [0, 160],
+  "DEMO-S021": [300, 100],
+  "DEMO-S022": [0, 150],
+  "DEMO-S025": [200, 400],
+  "DEMO-S026": [100, 0],
+  "DEMO-S027": [0, 225],
+  "DEMO-S028": [50, 0],
+};
+
+export function withSourceDetails(source, historical = false) {
+  const [region, city, district, postalCode] = differentAreas[source.id] ?? areas[source.country] ?? ["—", "—", "—", "—"];
+  const gross = source.items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+  const [coupon, promotion] = historical ? [0, 0] : sourceDiscounts[source.id] ?? [0, 0];
+  const discounts = source.discounts ?? { coupon, promotion };
+  return {
+    ...source,
+    destination: source.destination ?? { region, city, district, postalCode },
+    discounts,
+    income: source.income ?? gross - discounts.coupon - discounts.promotion,
+    matches: source.matches ?? matchesBySku[source.items[0]?.sku] ?? {},
+  };
+}
+
+export function randomizeDemoQuantity(source, original) {
+  if (!originalOrderSuffixes.has(source.id)) return source;
+  const quantity = 1 + Math.floor(Math.random() * 3);
+  const gross = source.items.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const price = Math.round(gross / original.quantity);
+  const coupon = Math.round(source.discounts.coupon * quantity / original.quantity);
+  const promotion = Math.round(source.discounts.promotion * quantity / original.quantity);
+  return {
+    ...source,
+    items: [{ sku: original.sku, price, quantity }],
+    discounts: { coupon, promotion },
+    income: price * quantity - coupon - promotion,
+  };
+}
 
 // The two white sources share an expiry to exercise the order-number tie break.
 const samples = [
@@ -101,7 +181,7 @@ function makeSources(records, now) {
   return records.map(([number, product, country, hoursLeft, items, orderStatus], index) => {
     const expiresAt = now + Math.round(hoursLeft * HOUR);
     const addedAt = expiresAt - 24 * HOUR;
-    return {
+    return withSourceDetails({
       id: `DEMO-S${number.toString().padStart(3, "0")}`,
       kind: "original", product, country, currency: "EUR", addedAt, expiresAt,
       paidAt: addedAt - 6 * HOUR, shipBy: expiresAt + 4 * HOUR,
@@ -111,6 +191,6 @@ function makeSources(records, now) {
       reason: index % 2 ? "商家主动无法发货" : "发货超时",
       items: items.map(([sku, price, quantity]) => ({ sku, price, quantity })),
       orderStatus,
-    };
+    });
   });
 }

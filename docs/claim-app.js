@@ -1,20 +1,19 @@
 import { HOUR, products, shops, skus } from "./claim-data.js";
 import {
-  availableGroup, countriesByQuantity, groupProducts, initialState, isPending, nowFor, poolGroups,
-  simulateCompetingClaim, submitClaim, totals, updateOrders, upgradeState,
+  initialState, isPending, nowFor, poolOrders, simulateCompetingClaim, submitClaim, updateOrders, updateTrackingNumber, upgradeState,
 } from "./claim-model.js";
 import {
-  claimedRow, countdown, countryText, detailsList, filterClaimed, filterForm, filterMine, filterPool, filterSources,
-  mineRow, money, myTabs, opsTabs, orderDetails, poolDetails, poolRow, skuImagePreview, sourceDetails, sourceRow, stamp, sub,
-  tableHead, thumbnail,
+  claimedRow, comparisonDetails, countdown, countryText, detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
+  filterSources, mineRow, myTabs, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, skuChoices,
+  skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
 } from "./claim-views.js";
 
 const byId = (id) => document.getElementById(id);
 const storageKey = `claim-pool-v1:${new URL(".", location.href).pathname}`;
 const views = {
-  pool: { title: "商家抢单池", section: "商家中心", heading: "可抢商品", description: "同主营大类可接单，按本店图片相似度排序。" },
+  pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单，按图片相似度排序。" },
   mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
-  ops: { title: "运营抢单池", section: "运营中心", description: "查看待抢余量、追溯承接关系和过期处理。" },
+  ops: { title: "运营抢单池", section: "运营中心", description: "查看待抢订单、追溯承接关系和过期处理。" },
 };
 const filters = byId("view-filters");
 const shopSelect = byId("shop-select");
@@ -27,9 +26,10 @@ const claimForm = byId("claim-form");
 const skuRows = byId("sku-rows");
 const phrase = byId("claim-phrase");
 const submitButton = byId("submit-claim");
-const claimAll = byId("claim-all");
 const actionButton = byId("submit-action");
+const trackingInput = byId("tracking-number");
 const selected = new Set();
+const dialogTriggers = new WeakMap();
 const pageSize = 6;
 
 let storageAvailable = true;
@@ -44,7 +44,6 @@ let matches = [];
 let compiledFilters = {};
 let currentForm;
 let actionRequest;
-let dialogTrigger;
 let expirySignature;
 
 shopSelect.innerHTML = Object.entries(shops).map(([key, info]) =>
@@ -162,7 +161,7 @@ function sourcesFor(order) {
 
 function recordsFor(now) {
   if (view === "pool") {
-    return groupProducts(poolGroups(state, shop, now).filter((group) => filterPool(group, compiledFilters, now)));
+    return poolOrders(state, shop, now).filter((offer) => filterPool(offer, compiledFilters, now));
   }
   if (view === "mine") {
     return state.orders.filter((order) => order.shop === shop && (mineTab === "all" || order.status === mineTab)
@@ -225,7 +224,7 @@ function render(now = nowFor(state)) {
     if (mode === "claimed") return claimedRow(record, sourcesFor(record));
     return sourceRow(record, mode, now);
   });
-  const columnCount = { pool: 7, mine: 7, claimed: 8, pending: 8, expired: 9 };
+  const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 8, expired: 9 };
   const emptyMessage = Object.values(compiledFilters).some(Boolean) ? "没有符合筛选条件的记录" : `暂无${heading}`;
   tableBody.innerHTML = rowMarkup.join("") || `<tr><td class="empty-state" colspan="${columnCount[mode]}">${emptyMessage}</td></tr>`;
   updateSelection();
@@ -240,8 +239,7 @@ function refreshClock() {
   const now = nowFor(state);
   const signature = state.sources.filter((source) => isPending(source, now)).map(({ id }) => id).join(",");
   const timeFilterChanged = view === "pool" && compiledFilters.remaining
-    && recordsFor(now).flatMap((group) => group.countries.map(({ key }) => key)).join(",")
-      !== matches.flatMap((group) => group.countries.map(({ key }) => key)).join(",");
+    && recordsFor(now).map(({ source }) => source.id).join(",") !== matches.map(({ source }) => source.id).join(",");
   if (expirySignature !== signature || timeFilterChanged) render(now);
   for (const timer of tableBody.querySelectorAll("[data-deadline]")) {
     const at = Number(timer.dataset.deadline);
@@ -305,257 +303,148 @@ const findAction = (action, id) => [...document.querySelectorAll("[data-action]"
   .find((button) => button.dataset.action === action && button.dataset.id === id);
 
 function showDialog(dialog, trigger) {
-  dialogTrigger = trigger;
+  dialogTriggers.set(dialog, trigger);
   dialog.showModal();
 }
 
 for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("close", () => {
-    const trigger = dialogTrigger;
-    dialogTrigger = null;
-    const replacement = trigger?.dataset.action ? findAction(trigger.dataset.action, trigger.dataset.id) : null;
-    const target = trigger?.isConnected ? trigger : replacement;
+    const trigger = dialogTriggers.get(dialog);
+    if (dialog.open || !trigger) return;
+    dialogTriggers.delete(dialog);
+    const replacement = trigger.dataset.action ? findAction(trigger.dataset.action, trigger.dataset.id) : null;
+    const target = trigger.isConnected ? trigger : replacement;
     (target && !target.disabled ? target : byId("page-title")).focus({ preventScroll: true });
   });
 }
 
-function openDetails(title, content, trigger, preview = false) {
-  detailsDialog.classList.toggle("sku-preview-dialog", preview);
+function openDetails(title, content, trigger, mode) {
+  detailsDialog.classList.toggle("sku-preview-dialog", mode === "preview");
+  detailsDialog.classList.toggle("compare-dialog", mode === "compare");
   byId("details-heading").textContent = title;
-  byId("details-body").innerHTML = content;
+  const body = byId("details-body");
+  body.innerHTML = content;
   showDialog(detailsDialog, trigger);
+  body.scrollTop = 0;
 }
 
-function readEntries() {
-  return [...skuRows.querySelectorAll("[data-sku-row]")].map((row) => ({
-    row,
-    countryKey: row.closest("tbody").dataset.countryKey,
-    key: row.dataset.skuRow,
-    checked: row.querySelector("[data-sku-check]").checked,
-    value: row.querySelector("[data-sku-value]").value,
-  }));
+function withPoolOffer(id, viewOffer) {
+  const offer = recordsFor(nowFor(state)).find(({ source }) => source.id === id);
+  if (offer) {
+    viewOffer(offer);
+  } else {
+    render();
+    feedback("这笔订单已不可抢。", true);
+  }
 }
 
-function openClaim(group, trigger) {
-  currentForm = {
-    product: group.product, currency: group.currency, countries: group.countries,
-    generation: state.generation, shop, id: newId(),
-  };
+function displayClaim(offer, sku) {
+  const { source, listing } = offer;
+  byId("claim-product").innerHTML = originalSkuSummary(offer)
+    + detailsList([["最晚上网时间", stamp(source.shipBy)]]);
+  byId("claim-listing").textContent = `${products[listing.product].name} · 商品 ID ${listing.id}`;
+  skuRows.innerHTML = skuChoices(listing, sku);
+}
+
+function openClaim(offer, trigger) {
+  currentForm = { sourceId: offer.source.id, version: offer.version, generation: state.generation, shop, id: newId() };
   phrase.value = "";
   byId("claim-error").textContent = "";
   byId("claim-demo-feedback").textContent = "";
   byId("claim-demo").open = false;
+  byId("claim-options").disabled = false;
   submitButton.disabled = false;
-  drawClaimLines();
+  displayClaim(offer);
   showDialog(claimDialog, trigger);
-  skuRows.querySelector("[data-sku-check]")?.focus();
+  claimDialog.querySelector(".dialog-content").scrollTop = 0;
+  skuRows.querySelector("input")?.focus({ preventScroll: true });
 }
 
-function claimLine(line, country, currency) {
-  const label = skus[line.sku].name;
-  const price = money(line.price, currency);
-  const context = `${countryText(country)} · ${label} · ${price}`;
-  return `<tr data-sku-row="${line.key}" data-available="${line.quantity}"><td class="selection-cell">
-      <input type="checkbox" data-sku-check aria-label="勾选 ${context}"></td>
-      <td><div class="item-cell">${thumbnail(skus[line.sku].image)}${label}</div></td>
-      <td class="numeric">${price}</td>
-      <td class="numeric" data-sku-remaining>${line.quantity} 件</td>
-      <td><div class="stepper">
-        <button type="button" class="button button-secondary" data-step="-1" aria-label="减少 ${context} 数量">−</button>
-        <input type="text" inputmode="numeric" autocomplete="off" maxlength="7" data-sku-value aria-label="${context} 本次数量">
-        <button type="button" class="button button-secondary" data-step="1" aria-label="增加 ${context} 数量">+</button>
-      </div></td><td class="numeric" data-sku-total>—</td></tr>`;
-}
-
-function drawClaimLines(previous = []) {
-  const { product, currency, countries } = currentForm;
-  const shipTimes = countries.flatMap((group) => group.sources.map((source) => source.shipBy));
-  byId("claim-product").textContent = products[product].name
-    + (shipTimes.length ? ` · 最晚上网 ${stamp(Math.min(...shipTimes))}` : "");
-  for (const section of [...skuRows.tBodies]) section.remove();
-  skuRows.insertAdjacentHTML("beforeend", countries.map(({ key, country, lines }) => {
-    const count = new Set(lines.filter((line) => line.quantity > 0).map((line) => line.sku)).size;
-    return `<tbody class="claim-country" data-country-key="${key}">
-      <tr class="claim-country-heading"><th colspan="6" scope="rowgroup"><strong>${countryText(country)}</strong>
-      <span class="muted">${count} 项 SKU · ${totals(lines).quantity} 件可抢</span></th></tr>
-      ${lines.map((line) => claimLine(line, country, currency)).join("")}</tbody>`;
-  }).join(""));
-  const saved = new Map(previous.map((entry) => [`${entry.countryKey}/${entry.key}`, entry]));
-  for (const { row, countryKey, key } of readEntries()) {
-    const draft = saved.get(`${countryKey}/${key}`);
-    if (!draft) continue;
-    row.querySelector("[data-sku-check]").checked = draft.checked;
-    row.querySelector("[data-sku-value]").value = draft.value;
-  }
-  summarizeClaim();
-}
-
-function refreshClaimCountries(now) {
-  currentForm.countries = countriesByQuantity(currentForm.countries.map((country) => {
-    const latest = availableGroup(state, country.key, now, currentForm.shop);
-    const prices = new Map(latest.lines.map((line) => [line.key, line]));
-    const lines = country.lines.map((line) => prices.get(line.key) ?? { ...line, quantity: 0 });
-    const known = new Set(lines.map((line) => line.key));
-    lines.push(...latest.lines.filter((line) => !known.has(line.key)));
-    return { ...country, ...latest, lines };
-  }));
-}
-
-function summarizeClaim() {
-  const entries = readEntries();
-  const { countries, currency } = currentForm;
-  const byCountry = new Map(countries.map((group) => [group.key, group]));
-  const remaining = new Map(countries.map((group) => [group.key, []]));
-  let selectedLines = 0;
-  let items = 0;
-  let amount = 0;
-  let invalid = false;
-  for (const entry of entries) {
-    const { row, key, countryKey } = entry;
-    const line = byCountry.get(countryKey).lines.find((item) => item.key === key);
-    const input = row.querySelector("[data-sku-value]");
-    const quantity = Number(entry.value);
-    const valid = /^\d+$/.test(entry.value) && quantity > 0 && quantity <= line.quantity;
-    input.disabled = !entry.checked;
-    row.querySelector("[data-sku-check]").disabled = !entry.checked && !line.quantity;
-    if (entry.checked && !valid) input.setAttribute("aria-invalid", "true");
-    else input.removeAttribute("aria-invalid");
-    row.querySelector('[data-step="-1"]').disabled = !entry.checked || !line.quantity || (valid && quantity <= 1);
-    row.querySelector('[data-step="1"]').disabled = !entry.checked || !line.quantity || (valid && quantity >= line.quantity);
-    row.querySelector("[data-sku-total]").textContent = entry.checked && valid ? money(line.price * quantity, currency) : "—";
-    if (entry.checked) {
-      selectedLines += 1;
-      if (valid) {
-        items += quantity;
-        amount += line.price * quantity;
-      } else {
-        invalid = true;
-      }
-    }
-    const leftover = line.quantity - (entry.checked && valid ? quantity : 0);
-    remaining.get(countryKey).push({
-      quantity: leftover,
-      label: `${skus[line.sku].name}（${money(line.price, currency)}）${leftover} 件`,
-    });
-  }
-  const preview = countries.map(({ key, country }) => {
-    const lines = remaining.get(key);
-    const detail = lines.some((line) => line.quantity) ? lines.map((line) => line.label).join("、") : "0 件";
-    return `${countryText(country)} ${detail}`;
-  }).join("；");
-  claimAll.disabled = !countries.some((group) => group.lines.some((line) => line.quantity > 0));
-  byId("claim-summary").textContent = `已选 ${selectedLines} 项 SKU · 共 ${items} 件 · 接单金额 ${money(amount, currency)}`;
-  byId("claim-remainder").textContent = invalid ? "请先填写有效数量，以查看提交后的剩余量。" : `提交后剩余：${preview}`;
-}
-
-function fillClaimAll() {
-  for (const { row } of readEntries()) {
-    const available = Number(row.dataset.available);
-    row.querySelector("[data-sku-check]").checked = available > 0;
-    row.querySelector("[data-sku-value]").value = available > 0 ? String(available) : "";
-  }
-  byId("claim-error").textContent = "";
-  summarizeClaim();
-}
-
-skuRows.addEventListener("change", (event) => {
-  if (!event.target.hasAttribute("data-sku-check")) return;
-  const input = event.target.closest("tr").querySelector("[data-sku-value]");
-  if (event.target.checked && !input.value) input.value = "1";
-  byId("claim-error").textContent = "";
-  summarizeClaim();
-});
-skuRows.addEventListener("input", (event) => {
-  if (event.target.hasAttribute("data-sku-value")) {
-    byId("claim-error").textContent = "";
-    summarizeClaim();
-  }
-});
-phrase.addEventListener("input", () => {
+claimForm.addEventListener("input", () => {
   byId("claim-error").textContent = "";
 });
-skuRows.addEventListener("click", (event) => {
-  const { step } = event.target.dataset;
-  if (!step) return;
-  const row = event.target.closest("tr");
-  const input = row.querySelector("[data-sku-value]");
-  const quantity = Number(row.dataset.available);
-  const current = /^\d+$/.test(input.value) ? Number(input.value) : 0;
-  input.value = Math.min(quantity, Math.max(1, current + Number(step)));
-  byId("claim-error").textContent = "";
-  summarizeClaim();
-  if (event.target.disabled) input.focus();
-});
-
-function claimRequest(draft) {
-  const { id, generation, shop: claimant, countries } = currentForm;
-  const parts = countries.map(({ key, version }) => ({
-    key, version,
-    entries: draft.filter((entry) => entry.checked && entry.countryKey === key)
-      .map(({ key: skuKey, value }) => ({ key: skuKey, value })),
-  })).filter((part) => part.entries.length);
-  return { id, generation, shop: claimant, parts, confirmation: phrase.value };
-}
 
 claimForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (submitButton.disabled) return;
   submitButton.disabled = true;
-  const previous = readEntries();
-  const request = claimRequest(previous);
+  const request = {
+    ...currentForm, sku: new FormData(claimForm).get("fulfillment-sku"), confirmation: phrase.value,
+  };
   try {
     const outcome = await changeState((current, now) => submitClaim(current, request, now));
     render();
-    if (outcome.orders?.length) {
+    if (currentForm.id !== request.id) return;
+    if (outcome.order) {
       claimDialog.close();
-      const orderNumbers = outcome.orders.map(({ number }) => number).join("、");
-      feedback(`接单成功，承接订单 ${orderNumbers} 已进入「我的抢单」待发货。`);
+      feedback(`接单成功，承接订单 ${outcome.order.number} 已进入「我的抢单」待发货。`);
       return;
     }
-    const country = currentForm.countries.find((group) => group.key === outcome.key)?.country;
-    byId("claim-error").textContent = country ? `${countryText(country)} · ${outcome.error}` : outcome.error;
-    if (["conflict", "expired"].includes(outcome.code)) {
-      refreshClaimCountries(nowFor(state));
-      drawClaimLines(previous);
-      phrase.value = "";
+    byId("claim-error").textContent = outcome.error;
+    if (outcome.code === "unavailable") {
+      currentForm.unavailable = true;
+      byId("claim-options").disabled = true;
+      claimForm.querySelector('[data-action="close-dialog"]').focus();
+    } else if (outcome.code === "sku") {
+      skuRows.querySelector("input")?.focus();
+    } else {
+      if (outcome.offer) {
+        currentForm.version = outcome.offer.version;
+        displayClaim(outcome.offer, request.sku);
+        phrase.value = "";
+      }
       phrase.focus();
-    } else if (outcome.code === "confirmation") {
-      phrase.focus();
-    } else if (outcome.code === "quantity") {
-      (skuRows.querySelector("[aria-invalid=true]") ?? skuRows.querySelector("[data-sku-check]"))?.focus();
     }
   } catch {
     byId("claim-error").textContent = "接单暂未完成，请重试。";
   } finally {
-    submitButton.disabled = false;
+    if (currentForm.id === request.id) submitButton.disabled = Boolean(currentForm.unavailable);
   }
 });
 
 function openAction(action, ids, trigger) {
   const batch = ids.length > 1;
-  const label = action === "reset" ? "重置演示数据" : action === "ship" ? (batch ? "批量发货" : "确认发货") : (batch ? "批量取消" : "取消订单");
-  actionRequest = { action, ids, shop, generation: state.generation };
+  const label = {
+    reset: "重置演示数据", ship: batch ? "批量发货" : "标记发货",
+    cancel: batch ? "批量取消" : "取消订单", tracking: "修改单号",
+  }[action];
+  const editingTracking = action === "tracking";
+  const previousNumber = editingTracking ? state.orders.find((order) => order.id === ids[0])?.shipping?.number : undefined;
+  actionRequest = { action, ids, shop, generation: state.generation, previousNumber };
   byId("action-heading").textContent = label;
   byId("action-message").textContent = {
     reset: "将恢复示例订单、初始时间和可抢数量。当前浏览器中的演示操作记录将清除。",
     ship: `确认后，${ids.length} 笔待发货订单将标记为已发货，并生成模拟物流单号。`,
     cancel: `确认后，${ids.length} 笔待发货订单将进入模拟退款流程，已承接的原单不会回到抢单池。`,
+    tracking: "请输入更新后的物流单号。",
   }[action];
   byId("action-error").textContent = "";
-  actionButton.textContent = action === "cancel" ? "确认取消" : action === "reset" ? "确认重置" : label;
-  actionButton.className = `button button-${action === "ship" ? "primary" : "danger"}`;
+  byId("tracking-field").hidden = !editingTracking;
+  trackingInput.value = previousNumber ?? "";
+  actionButton.textContent = { reset: "确认重置", ship: "确认发货", cancel: "确认取消", tracking: "保存单号" }[action];
+  actionButton.className = `button button-${action === "ship" || editingTracking ? "primary" : "danger"}`;
   showDialog(confirmDialog, trigger);
+  if (editingTracking) {
+    trackingInput.focus();
+    trackingInput.select();
+  }
 }
+
+trackingInput.addEventListener("input", () => {
+  byId("action-error").textContent = "";
+});
 
 byId("action-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (actionButton.disabled) return;
   actionButton.disabled = true;
-  const { action, ids, shop: owner, generation } = actionRequest;
+  const { action, ids, shop: owner, generation, previousNumber } = actionRequest;
+  const trackingNumber = trackingInput.value;
   try {
     const outcome = await changeState((current, now) => {
       if (action === "reset") return { state: initialState() };
       if (current.generation !== generation) return { state: current, error: "演示数据已重置，请返回列表重选订单。" };
+      if (action === "tracking") return updateTrackingNumber(current, ids[0], owner, trackingNumber, previousNumber);
       return updateOrders(current, ids, owner, action, now);
     });
     render();
@@ -569,6 +458,7 @@ byId("action-form").addEventListener("submit", async (event) => {
       reset: "已重置演示数据。",
       ship: `已模拟发货 ${ids.length} 单，物流状态已更新。`,
       cancel: `已取消 ${ids.length} 单，模拟退款处理中。`,
+      tracking: "已更新物流单号。",
     }[action]);
   } catch {
     byId("action-error").textContent = "操作暂未完成，请重试。";
@@ -580,36 +470,25 @@ byId("action-form").addEventListener("submit", async (event) => {
 async function simulate(action, trigger) {
   trigger.disabled = true;
   try {
-    const request = claimRequest(readEntries());
-    const targets = request.parts.length ? request.parts : currentForm.countries;
+    const { sourceId, generation, shop } = currentForm;
     const outcome = await changeState((current, now) => {
-      if (current.generation !== request.generation) return { state: current, error: "演示数据已重置。" };
-      const available = targets.map((part) => ({ part, first: availableGroup(current, part.key, now, request.shop).sources[0] }))
-        .filter(({ first }) => first);
-      if (!available.length) return { state: current, error: "当前没有可抢原单。" };
+      if (current.generation !== generation) return { state: current, error: "演示数据已重置。" };
+      const source = current.sources.find((record) => record.id === sourceId);
+      if (!source || !isPending(source, now)) return { state: current, error: "这笔订单已不可抢。" };
       if (action === "compete") {
-        const part = available[0].part;
-        return simulateCompetingClaim(current, { shop: request.shop, key: part.key, entries: part.entries ?? [], id: newId() }, now);
+        return simulateCompetingClaim(current, { shop, sourceId, id: newId() }, now);
       }
-      const expiry = Math.min(...available.map(({ first }) => first.expiresAt));
-      return { state: { ...current, offset: current.offset + expiry - now + 1000 } };
+      return { state: { ...current, offset: current.offset + source.expiresAt - now + 1000 } };
     });
     render();
     byId("claim-demo-feedback").textContent = outcome.error ?? (outcome.order
-      ? `${shops[outcome.order.shop].name}已承接一笔原单。提交当前表单可核对最新余量。`
+      ? `${shops[outcome.order.shop].name}已承接这笔订单。提交当前表单可查看校验结果。`
       : "已推进演示时间。提交当前表单可查看到期校验。");
   } catch {
     byId("claim-demo-feedback").textContent = "演示操作暂未完成，请重试。";
   } finally {
     trigger.disabled = false;
   }
-}
-
-async function copyDraft(order) {
-  await changeState((current) => ({
-    state: { ...current, drafts: [...current.drafts, { product: order.product, shop, orderId: order.id }] },
-  }));
-  feedback(`已生成「${products[order.product].name}」的示例商品草稿。`);
 }
 
 const actions = {
@@ -621,29 +500,12 @@ const actions = {
     prepareView();
     statusTabs.querySelector(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
   },
-  claim: (button, key) => {
-    const group = recordsFor(nowFor(state)).find((record) => record.key === key);
-    if (group) openClaim(group, button);
-    else {
-      render();
-      feedback("当前商品已无可抢量。", true);
-    }
-  },
-  "pool-detail": (button, key) => {
-    const group = recordsFor(nowFor(state)).find((record) => record.key === key);
-    if (group) openDetails("商品详情", poolDetails(group), button);
-    else {
-      render();
-      feedback("当前商品已无可抢量。", true);
-    }
-  },
+  claim: (button, id) => withPoolOffer(id, (offer) => openClaim(offer, button)),
+  "pool-detail": (button, id) => withPoolOffer(id, (offer) => openDetails("原订单详情", poolDetails(offer), button)),
+  "compare-images": (button, id) => withPoolOffer(id, (offer) => openDetails("对比图片", comparisonDetails(offer), button, "compare")),
   "sku-preview": (button) => {
     const { product, sku } = button.dataset;
-    openDetails(skus[sku].name, skuImagePreview(product, sku), button, true);
-  },
-  "order-product": (button, id) => {
-    const order = state.orders.find((record) => record.id === id);
-    openDetails("承接商品详情", orderDetails(order), button);
+    openDetails(skus[sku].name, skuImagePreview(product, sku), button, "preview");
   },
   "claimed-detail": (button, id) => {
     const order = state.orders.find((record) => record.id === id);
@@ -657,18 +519,17 @@ const actions = {
     const order = state.orders.find((record) => record.id === id);
     const { number, carrier, shippedAt } = order.shipping;
     const progress = order.status === "signed" ? "已签收" : "运输中";
-    openDetails("物流详情", detailsList([["承接订单号", order.number], ["物流单号", number], ["承运商", carrier], ["物流状态", progress]])
+    openDetails("物流详情", detailsList([["承接订单号", order.number], ["物流单号", escapeText(number)], ["承运商", carrier], ["物流状态", progress]])
       + `<section class="detail-section"><h3>模拟物流轨迹</h3><ul class="tracking-list">
       <li>${progress}${sub(stamp(shippedAt + (order.status === "signed" ? 2 * HOUR : 0)))}</li>
       <li>已揽收${sub(stamp(shippedAt))}</li></ul></section>`, button);
   },
-  copy: (_button, id) => copyDraft(state.orders.find((record) => record.id === id)),
   ship: (button, id) => openAction("ship", [id], button),
+  tracking: (button, id) => openAction("tracking", [id], button),
   cancel: (button, id) => openAction("cancel", [id], button),
   "batch-ship": (button) => openAction("ship", [...selected], button),
   "batch-cancel": (button) => openAction("cancel", [...selected], button),
   "close-dialog": (button) => button.closest("dialog").close(),
-  "claim-all": fillClaimAll,
   "reset-demo": (button) => openAction("reset", [], button),
   advance: async (button) => {
     const hours = Number(button.dataset.hours);
