@@ -9,6 +9,7 @@ export const shops = {
 export const countries = { DE: "德国", FR: "法国", ES: "西班牙", IT: "意大利" };
 
 // Keep displayed order numbers stable for existing browser data.
+const orderNumberPrefix = "G202612030319048024";
 const originalOrderSuffixes = new Map([
   ["DEMO-S011", "64602"], ["DEMO-S012", "64428"], ["DEMO-S013", "48805"],
   ["DEMO-S014", "12095"], ["DEMO-S015", "82128"], ["DEMO-S016", "32452"],
@@ -17,10 +18,22 @@ const originalOrderSuffixes = new Map([
   ["DEMO-S023", "98016"], ["DEMO-S024", "48451"], ["DEMO-S025", "53607"],
   ["DEMO-S026", "67701"], ["DEMO-S027", "41270"], ["DEMO-S028", "90400"],
 ]);
+const reservedSuffixes = new Set(originalOrderSuffixes.values());
 
 export function originalOrderNumber({ id }) {
   const suffix = originalOrderSuffixes.get(id);
-  return suffix ? `G202612030319048024${suffix}` : id;
+  return suffix ? orderNumberPrefix + suffix : id;
+}
+
+export function newClaimOrderNumber(issued) {
+  const possibilities = 100_000;
+  const start = Math.floor(Math.random() * possibilities);
+  for (let offset = 0; offset < possibilities; offset += 1) {
+    const suffix = String((start + offset) % possibilities).padStart(5, "0");
+    const number = orderNumberPrefix + suffix;
+    if (!reservedSuffixes.has(suffix) && !issued.has(number)) return number;
+  }
+  throw new Error("No claim order numbers are available");
 }
 
 export const products = {

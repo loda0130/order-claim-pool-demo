@@ -1,4 +1,4 @@
-import { additionalCountrySources, HOUR, products, sampleSources, shops, skus } from "./claim-data.js";
+import { additionalCountrySources, HOUR, newClaimOrderNumber, products, sampleSources, shops, skus } from "./claim-data.js";
 
 const entryReasons = new Set(["商家主动无法发货", "发货超时"]);
 const sourceOrder = (a, b) => a.expiresAt - b.expiresAt || a.id.localeCompare(b.id);
@@ -110,9 +110,10 @@ function allocate(sources, quantities) {
 
 function addClaim(state, sources, shop, requestId, now, status = "pending") {
   const id = `DEMO-C${state.nextOrder.toString().padStart(3, "0")}`;
+  const number = newClaimOrderNumber(new Set(state.orders.map((order) => order.number)));
   const { product, country, currency } = sources[0];
   const order = {
-    id, shop, requestId, product, country, currency, status,
+    id, number, shop, requestId, product, country, currency, status,
     sourceIds: sources.map((source) => source.id),
     items: priceLines(sources), claimedAt: now, shipBy: minTime(sources, "shipBy"),
     shipping: ["shipped", "signed"].includes(status) ? shippingFor(id, now + HOUR) : undefined,
@@ -140,9 +141,21 @@ export function initialState(now = Date.now()) {
 }
 
 export function upgradeState(state, now = nowFor(state)) {
-  if (state.dataVersion >= 2) return state;
-  for (const source of additionalCountrySources(now)) state = enterPool(state, source).state;
-  return { ...state, dataVersion: 2 };
+  if ((state.dataVersion ?? 0) < 2) {
+    for (const source of additionalCountrySources(now)) state = enterPool(state, source).state;
+  }
+  if (state.orders.every((order) => order.number)) {
+    return state.dataVersion >= 3 ? state : { ...state, dataVersion: 3 };
+  }
+
+  const issued = new Set(state.orders.map((order) => order.number));
+  const orders = state.orders.map((order) => {
+    if (order.number) return order;
+    const number = newClaimOrderNumber(issued);
+    issued.add(number);
+    return { ...order, number };
+  });
+  return { ...state, orders, dataVersion: 3 };
 }
 
 function allocateCountry(state, { key, version, entries }, shop, confirmation, now) {

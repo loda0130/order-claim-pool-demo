@@ -38,9 +38,9 @@
 .claim-table:is([data-mode="pending"], [data-mode="expired"]) th.numeric { width: 114px; }
 .claim-table .similar-column { width: 10%; }
 .claim-table .price-column { width: 18%; }
-.claim-table .order-column { width: 13%; }
+.claim-table .order-column,
 .claim-table .source-order-column,
-.claim-table[data-mode="claimed"] .claimed-source-order-column { width: 204px; }
+.claim-table[data-mode="claimed"] :is(.claimed-source-order-column, .claimed-order-column) { width: 204px; }
 .claim-table .merchant-column { width: 12%; }
 .claim-table .time-column, .claim-table .shipping-column { width: 16%; }
 .claim-table .action-cell { width: 102px; padding-inline-end: 14px; }

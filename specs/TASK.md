@@ -59,3 +59,9 @@
 
 - 为 18 笔虚构原单分配稳定的五位数字尾号。运营待抢、已抢、过期的列表、查询和详情共用同一编号。已有演示记录直接显示新编号，并继续使用原有内部关联。
 - Node.js 24.22.3 语法检查及针对性断言通过，覆盖位数与唯一性、重新初始化、三种列表与详情、编号查询及原单承接关联。macOS 上使用 Codex 内置浏览器通过本地 HTTP 核对三个页签的查询和详情。
+
+## 2026-12-04 · 承接订单号
+
+- 基于 `main` 提交 `8fb9fdd`。承接单号使用固定前缀 `G202612030319048024`，只随机生成并保存最后五位数字。尾号与已有承接单号和示例原订单号避重，沿用原有内部关联。
+- Windows Chrome 本地 HTTP 实测旧单补号、刷新稳定性、按新编号筛选、运营已抢和物流详情，以及新单接单与发货。核对桌面和 480px 窄屏，10 组模型测试及 JavaScript 语法检查通过。
+- 修改文件为 `docs/claim-data.js`、`docs/claim-model.js`、`docs/claim-views.js`、`docs/claim-app.js`、`docs/index.html`、`docs/claim.css`、`specs/PRD.md`、`specs/TASK.md` 和 `specs/CHANGELOG.md`。

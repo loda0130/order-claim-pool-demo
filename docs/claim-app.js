@@ -33,9 +33,8 @@ const selected = new Set();
 const pageSize = 6;
 
 let storageAvailable = true;
-const storedState = readState();
-let state = storedState ? upgradeState(storedState) : initialState();
-if (state !== storedState) saveState(state);
+let state;
+await changeState();
 let view;
 let shop = readShop();
 let mineTab = "all";
@@ -81,20 +80,21 @@ function saveState(next) {
   }
 }
 
-function changeState(operation) {
+function changeState(operation = (current) => ({ state: current })) {
   const apply = () => {
-    const current = readState() ?? state;
+    const existing = readState() ?? state;
+    const current = existing ? upgradeState(existing) : initialState();
     const outcome = operation(current, nowFor(current));
     state = outcome.state;
-    if (state !== current) saveState(state);
+    if (state !== existing) saveState(state);
     return outcome;
   };
   return navigator.locks ? navigator.locks.request(storageKey, apply) : Promise.resolve(apply());
 }
 
-window.addEventListener("storage", (event) => {
+window.addEventListener("storage", async (event) => {
   if (event.key !== storageKey) return;
-  state = readState() ?? state;
+  await changeState();
   render();
 });
 
@@ -508,8 +508,8 @@ claimForm.addEventListener("submit", async (event) => {
     render();
     if (outcome.orders?.length) {
       claimDialog.close();
-      const orderIds = outcome.orders.map(({ id }) => id).join("、");
-      feedback(`接单成功，承接订单 ${orderIds} 已进入「我的抢单」待发货。`);
+      const orderNumbers = outcome.orders.map(({ number }) => number).join("、");
+      feedback(`接单成功，承接订单 ${orderNumbers} 已进入「我的抢单」待发货。`);
       return;
     }
     const country = currentForm.countries.find((group) => group.key === outcome.key)?.country;
@@ -657,7 +657,7 @@ const actions = {
     const order = state.orders.find((record) => record.id === id);
     const { number, carrier, shippedAt } = order.shipping;
     const progress = order.status === "signed" ? "已签收" : "运输中";
-    openDetails("物流详情", detailsList([["承接订单号", id], ["物流单号", number], ["承运商", carrier], ["物流状态", progress]])
+    openDetails("物流详情", detailsList([["承接订单号", order.number], ["物流单号", number], ["承运商", carrier], ["物流状态", progress]])
       + `<section class="detail-section"><h3>模拟物流轨迹</h3><ul class="tracking-list">
       <li>${progress}${sub(stamp(shippedAt + (order.status === "signed" ? 2 * HOUR : 0)))}</li>
       <li>已揽收${sub(stamp(shippedAt))}</li></ul></section>`, button);

@@ -86,7 +86,7 @@ export function filterPool(group, filters, now) {
 }
 
 export function filterMine(order, filters) {
-  return includes(order.id, filters.order) && equals(order.status, filters.status)
+  return includes(order.number, filters.order) && equals(order.status, filters.status)
     && equals(order.shipping ? order.status : "none", filters.shipping)
     && equals(date(order.claimedAt), filters.date);
 }
@@ -97,7 +97,7 @@ export function filterSources(source, filters) {
 }
 
 export function filterClaimed(order, sources, filters) {
-  return includes(order.id, filters.order) && includes(shops[order.shop].name, filters.shop)
+  return includes(order.number, filters.order) && includes(shops[order.shop].name, filters.shop)
     && equals(order.country, filters.country)
     && sources.some((source) => includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant));
 }
@@ -194,8 +194,8 @@ export function mineRow(order, selected) {
   const actions = [button("商品详情", "order-product", order.id), button("复制商品", "copy", order.id)];
   if (pending) actions.unshift(button("去发货", "ship", order.id), button("取消订单", "cancel", order.id, "delete"));
   if (order.shipping) actions.unshift(button("查看物流", "logistics", order.id));
-  return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.id}`, selected) : ""}</td>
-    <td><span class="record-name">${order.id}</span>${sub(stamp(order.claimedAt))}</td>
+  return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
+    <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
     <td>${productCell(order.product, order.items)}</td><td>${countryText(order.country)}</td>
     ${amountCell(order.items, order.currency)}<td>${statusCell(order)}${sub(`最晚上网 ${stamp(order.shipBy)}`)}
     ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td>${actionCell(...actions)}</tr>`;
@@ -215,7 +215,7 @@ export function claimedRow(order, sources) {
   return `<tr><td>${productCell(order.product, order.items)}${sub(countryText(order.country))}</td>
     <td>${sources.map(originalOrderNumber).join("<br>")}</td>
     <td>${[...new Set(sources.map(({ merchant }) => merchant))].join("<br>")}</td>
-    <td><span class="record-name">${order.id}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
+    <td><span class="record-name">${order.number}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
     ${amountCell(order.items, order.currency)}<td>${stamp(order.shipBy)}</td><td>${statusCell(order)}</td>
     ${actionCell(button("查看详情", "claimed-detail", order.id))}</tr>`;
 }
@@ -258,7 +258,7 @@ export function sourceDetails(source, now) {
 }
 
 export function orderDetails(order, sources) {
-  const entries = [["承接订单号", order.id], ["承接商家", shops[order.shop].name],
+  const entries = [["承接订单号", order.number], ["承接商家", shops[order.shop].name],
     ["接单时间", stamp(order.claimedAt)], ["最晚上网时间", stamp(order.shipBy)], ["履约状态", statusCell(order)]];
   if (order.refund) entries.push(["模拟退款", order.refund]);
   const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
