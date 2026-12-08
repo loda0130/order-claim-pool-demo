@@ -250,6 +250,16 @@ export function poolRow(offer, now) {
     ${actionCell(button("查看详情", "pool-detail", source.id), button("立即抢单", "claim", source.id, "primary"))}</tr>`;
 }
 
+export function reminderItems(offers) {
+  return offers.map(({ source, original }) => `<li class="reminder-item">
+    ${thumbnail(skus[original.sku].image, 36)}
+    <div><span class="record-name">${products[source.product].name}</span>
+      ${sub(`${skus[original.sku].name} × ${original.quantity} 件 · ${countryText(source.country)}`)}
+    </div>
+    <strong class="reminder-income">${money(source.income, source.currency)}</strong>
+  </li>`).join("");
+}
+
 export function mineRow(order, selected) {
   const pending = order.status === "pending";
   const actions = [];

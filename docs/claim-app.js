@@ -1,15 +1,17 @@
 import { HOUR, products, shops, skus } from "./claim-data.js";
 import {
-  initialState, isPending, nowFor, poolOrders, simulateCompetingClaim, submitClaim, updateOrders, updateTrackingNumber, upgradeState,
+  initialState, isPending, nowFor, ORDER_PUSH_INTERVAL, poolOrders, simulateCompetingClaim, simulateOrderPush, submitClaim,
+  updateOrders, updateTrackingNumber, upgradeState,
 } from "./claim-model.js";
 import {
   claimedRow, comparisonDetails, countdown, countryText, detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
-  filterSources, mineRow, myTabs, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, skuChoices,
+  filterSources, mineRow, myTabs, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
   skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
 } from "./claim-views.js";
 
 const byId = (id) => document.getElementById(id);
 const storageKey = `claim-pool-v1:${new URL(".", location.href).pathname}`;
+const reminderKey = `${storageKey}:order-reminders`;
 const views = {
   pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单，按图片相似度排序。" },
   mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
@@ -22,6 +24,8 @@ const statusTabs = byId("status-tabs");
 const claimDialog = byId("claim-dialog");
 const confirmDialog = byId("confirm-dialog");
 const detailsDialog = byId("details-dialog");
+const reminderDialog = byId("order-reminder");
+const pushButton = byId("simulate-push");
 const claimForm = byId("claim-form");
 const skuRows = byId("sku-rows");
 const phrase = byId("claim-phrase");
@@ -45,6 +49,8 @@ let compiledFilters = {};
 let currentForm;
 let actionRequest;
 let expirySignature;
+const reminderHistory = readReminders();
+let reminderIds = [];
 
 shopSelect.innerHTML = Object.entries(shops).map(([key, info]) =>
   `<option value="${key}">${info.name} · ${info.category}</option>`).join("");
@@ -79,6 +85,14 @@ function saveState(next) {
   }
 }
 
+function readReminders() {
+  try {
+    return JSON.parse(sessionStorage.getItem(reminderKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
 function changeState(operation = (current) => ({ state: current })) {
   const apply = () => {
     const existing = readState() ?? state;
@@ -95,6 +109,7 @@ window.addEventListener("storage", async (event) => {
   if (event.key !== storageKey) return;
   await changeState();
   render();
+  showOrderReminder();
 });
 
 function renderRoute(focusHeading = false) {
@@ -110,7 +125,7 @@ function renderRoute(focusHeading = false) {
   byId("section-name").textContent = section;
   byId("breadcrumb-page").textContent = title;
   byId("page-description").textContent = description;
-  byId("shop-field").hidden = view === "ops";
+  byId("merchant-tools").hidden = view === "ops";
   prepareView();
   if (focusHeading) byId("page-title").focus();
 }
@@ -124,7 +139,11 @@ function prepareView() {
   render();
 }
 
-window.addEventListener("hashchange", () => renderRoute(true));
+window.addEventListener("hashchange", () => {
+  renderRoute(true);
+  showOrderReminder();
+});
+document.addEventListener("visibilitychange", () => showOrderReminder());
 shopSelect.addEventListener("change", () => {
   shop = shopSelect.value;
   try {
@@ -133,6 +152,7 @@ shopSelect.addEventListener("change", () => {
     // Shop selection still applies to the current tab.
   }
   prepareView();
+  showOrderReminder(shopSelect);
 });
 filters.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -309,13 +329,81 @@ function showDialog(dialog, trigger) {
 
 for (const dialog of document.querySelectorAll("dialog")) {
   dialog.addEventListener("close", () => {
+    if (dialog.open) return;
     const trigger = dialogTriggers.get(dialog);
-    if (dialog.open || !trigger) return;
-    dialogTriggers.delete(dialog);
-    const replacement = trigger.dataset.action ? findAction(trigger.dataset.action, trigger.dataset.id) : null;
-    const target = trigger.isConnected ? trigger : replacement;
-    (target && !target.disabled ? target : byId("page-title")).focus({ preventScroll: true });
+    if (trigger) {
+      dialogTriggers.delete(dialog);
+      const replacement = trigger.dataset.action ? findAction(trigger.dataset.action, trigger.dataset.id) : null;
+      const target = trigger.isConnected ? trigger : replacement;
+      (target && !target.disabled ? target : byId("page-title")).focus({ preventScroll: true });
+    }
+    showOrderReminder();
   });
+}
+
+function showOrderReminder(trigger) {
+  const openDialog = document.querySelector("dialog[open]");
+  if (view === "ops" || document.hidden || (openDialog && openDialog !== reminderDialog)) return;
+  const offers = poolOrders(state, shop, nowFor(state));
+  const previous = reminderHistory[shop];
+  const seen = new Set(previous?.generation === state.generation ? previous.ids : []);
+  const newOffers = offers.filter(({ source }) => !seen.has(source.id));
+  if (!newOffers.length) return;
+
+  const ids = new Set(reminderDialog.open ? reminderIds : []);
+  newOffers.forEach(({ source }) => ids.add(source.id));
+  const recent = offers.filter(({ source }) => ids.has(source.id))
+    .sort((a, b) => b.source.addedAt - a.source.addedAt);
+  reminderIds = recent.map(({ source }) => source.id);
+  reminderHistory[shop] = { generation: state.generation, ids: offers.map(({ source }) => source.id) };
+  try {
+    sessionStorage.setItem(reminderKey, JSON.stringify(reminderHistory));
+  } catch {
+    // Keep the reminder history in the current tab if session storage is unavailable.
+  }
+
+  byId("order-reminder-count").textContent = recent.length;
+  byId("order-reminder-list").innerHTML = reminderItems(recent.slice(0, 3));
+  const more = byId("order-reminder-more");
+  more.hidden = recent.length <= 3;
+  more.textContent = more.hidden ? "" : `另有 ${recent.length - 3} 笔，请前往抢单池查看。`;
+  if (!reminderDialog.open) {
+    const active = document.activeElement === document.body ? pushButton : document.activeElement;
+    showDialog(reminderDialog, trigger ?? active);
+  }
+}
+
+async function receiveOrderPush(trigger) {
+  if (view === "ops" || document.hidden) return;
+  const recipient = shop;
+  if (trigger) trigger.disabled = true;
+  try {
+    const scheduledAt = trigger ? undefined : Date.now();
+    const outcome = await changeState((current, now) => simulateOrderPush(current, recipient, now, scheduledAt));
+    if (outcome.source) render();
+    if (trigger && !outcome.source) feedback("当前店铺暂无可模拟的同款订单。");
+    showOrderReminder(shop === recipient ? trigger : undefined);
+  } catch {
+    if (trigger) feedback("模拟 Push 暂未完成，请重试。", true);
+  } finally {
+    if (trigger) trigger.disabled = false;
+  }
+}
+
+function openRemindedOrders() {
+  const ids = new Set(reminderIds);
+  dialogTriggers.delete(reminderDialog);
+  reminderDialog.close();
+  if (location.hash !== "#pool") history.pushState(null, "", "#pool");
+  renderRoute();
+  const index = matches.findIndex(({ source }) => ids.has(source.id));
+  if (index === -1) {
+    byId("table-region").focus();
+    return;
+  }
+  page = Math.floor(index / pageSize) + 1;
+  render();
+  findAction("claim", matches[index].source.id)?.focus();
 }
 
 function openDetails(title, content, trigger, mode) {
@@ -525,6 +613,8 @@ const actions = {
       <li>已揽收${sub(stamp(shippedAt))}</li></ul></section>`, button);
   },
   ship: (button, id) => openAction("ship", [id], button),
+  "simulate-push": receiveOrderPush,
+  "open-reminded-orders": openRemindedOrders,
   tracking: (button, id) => openAction("tracking", [id], button),
   cancel: (button, id) => openAction("cancel", [id], button),
   "batch-ship": (button) => openAction("ship", [...selected], button),
@@ -552,4 +642,6 @@ document.addEventListener("click", async (event) => {
 });
 
 renderRoute();
+showOrderReminder();
 setInterval(refreshClock, 1000);
+setInterval(receiveOrderPush, ORDER_PUSH_INTERVAL);

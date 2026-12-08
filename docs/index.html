@@ -6,18 +6,18 @@
   <link rel="icon" href="data:,">
   <title>商家抢单池 · 电商管理后台</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./claim.css?v=single-order-5">
+  <link rel="stylesheet" href="./claim.css?v=single-order-6">
   <!-- Keep the entry and its imports on the same revision when updating the preview. -->
   <script type="importmap">
     {
       "imports": {
-        "./claim-data.js": "./claim-data.js?v=single-order-5",
-        "./claim-model.js": "./claim-model.js?v=single-order-5",
-        "./claim-views.js": "./claim-views.js?v=single-order-5"
+        "./claim-data.js": "./claim-data.js?v=single-order-6",
+        "./claim-model.js": "./claim-model.js?v=single-order-6",
+        "./claim-views.js": "./claim-views.js?v=single-order-6"
       }
     }
   </script>
-  <script type="module" src="./claim-app.js?v=single-order-5"></script>
+  <script type="module" src="./claim-app.js?v=single-order-6"></script>
 </head>
 <body>
   <header class="masthead">
@@ -49,9 +49,12 @@
           <h1 id="page-title" tabindex="-1">商家抢单池</h1>
           <p id="page-description" class="muted"></p>
         </div>
-        <label id="shop-field" class="field shop-field">当前店铺
-          <select id="shop-select"></select>
-        </label>
+        <div id="merchant-tools" class="actions merchant-tools">
+          <label id="shop-field" class="field shop-field">当前店铺
+            <select id="shop-select"></select>
+          </label>
+          <button id="simulate-push" class="button button-secondary" type="button" data-action="simulate-push">模拟 Push</button>
+        </div>
       </div>
 
       <div id="status-tabs" class="status-tabs" role="group" hidden></div>
@@ -97,6 +100,21 @@
       <noscript><p>请启用 JavaScript 以操作抢单 Demo。</p></noscript>
     </main>
   </div>
+
+  <dialog id="order-reminder" class="order-reminder" aria-labelledby="order-reminder-heading" aria-describedby="order-reminder-summary">
+    <div class="dialog-layout">
+      <header class="dialog-heading"><h2 id="order-reminder-heading">新的可抢订单</h2></header>
+      <div class="dialog-content reminder-content">
+        <p id="order-reminder-summary">本店有 <strong id="order-reminder-count"></strong> 笔新订单可抢。现在去抢单池看看吗？</p>
+        <ul id="order-reminder-list" class="reminder-list" aria-label="新增订单预览"></ul>
+        <p id="order-reminder-more" class="muted" hidden></p>
+      </div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-action="close-dialog" autofocus>稍后再说</button>
+        <button class="button button-primary" type="button" data-action="open-reminded-orders">去抢单池</button>
+      </footer>
+    </div>
+  </dialog>
 
   <dialog id="claim-dialog" class="claim-dialog" aria-labelledby="claim-heading">
     <form id="claim-form" class="dialog-layout" novalidate>

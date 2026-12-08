@@ -8,6 +8,7 @@
 
 .claim-page-heading { align-items: flex-end; }
 .claim-page-heading h1 { margin-bottom: 3px; }
+.merchant-tools { align-items: flex-end; }
 .muted { color: var(--color-muted); }
 .shop-field { min-width: 220px; }
 
@@ -97,6 +98,20 @@
 .demo-content { display: grid; gap: 6px; padding-top: 8px; }
 
 .claim-dialog, .details-dialog { width: min(860px, calc(100% - 32px)); }
+.order-reminder { width: min(480px, calc(100% - 32px)); }
+.reminder-content { display: grid; gap: 12px; padding: 14px 20px; }
+#order-reminder-count { color: #1769bb; font-variant-numeric: tabular-nums; }
+.reminder-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-soft);
+}
+.reminder-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; }
+.reminder-item + .reminder-item { border-top: 1px solid var(--color-line); }
+.reminder-income { color: #1769bb; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .details-dialog.sku-preview-dialog { width: min(420px, calc(100% - 32px)); }
 .details-dialog.compare-dialog { width: min(980px, calc(100% - 32px)); }
 .sku-preview { display: grid; justify-items: center; gap: 8px; margin: 0; }
@@ -201,11 +216,12 @@
 
 @media (max-width: 600px) {
   .claim-page-heading { gap: 8px; }
-  .shop-field { width: 100%; min-width: 0; }
+  .merchant-tools { width: 100%; }
+  .shop-field { flex: 1 1 180px; min-width: 0; }
   .workspace-with-sidebar .sidebar { padding: 4px; }
   .workspace-with-sidebar .sidebar a { padding-inline: 7px; }
   .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .claim-dialog-content, .detail-content, .dialog-heading, .dialog-actions { padding-inline: 12px; }
+  .claim-dialog-content, .detail-content, .reminder-content, .dialog-heading, .dialog-actions { padding-inline: 12px; }
   .comparison-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .comparison-original { position: static; }
   .comparison-original .comparison-figure { max-width: 150px; }

@@ -4,6 +4,7 @@ import {
 } from "./claim-data.js";
 
 const entryReasons = new Set(["商家主动无法发货", "发货超时"]);
+export const ORDER_PUSH_INTERVAL = 60_000;
 export const nowFor = (state) => Date.now() + state.offset;
 export const isPending = (source, now) => !source.claimId && source.expiresAt > now;
 export const totals = (lines) => lines.reduce((sum, line) => ({
@@ -48,9 +49,31 @@ export function poolOrders(state, shop, now) {
     .sort((a, b) => b.similarity - a.similarity || a.source.expiresAt - b.source.expiresAt || a.source.id.localeCompare(b.source.id));
 }
 
+function unusedOrderNumber(state) {
+  return newClaimOrderNumber(new Set([...state.orders.map((order) => order.number), ...state.sources.map((source) => source.id)]));
+}
+
+export function simulateOrderPush(state, shop, now, scheduledAt) {
+  const last = state.lastOrderPushAt?.[shop] ?? -Infinity;
+  if (scheduledAt !== undefined && scheduledAt - last < ORDER_PUSH_INTERVAL) return { state };
+
+  const matches = state.sources.filter((source) => source.id.startsWith("DEMO-S"))
+    .map((source) => offerFor(source, shop)).filter(Boolean);
+  if (!matches.length) return { state };
+  const template = matches[Math.floor(Math.random() * matches.length)];
+  const { claimId, ...sample } = randomizeDemoQuantity(template.source, template.original);
+  const outcome = enterPool(state, {
+    ...sample, id: unusedOrderNumber(state), addedAt: now, paidAt: now - HOUR, shipBy: now + 28 * HOUR,
+  });
+  if (scheduledAt !== undefined) {
+    outcome.state = { ...outcome.state, lastOrderPushAt: { ...state.lastOrderPushAt, [shop]: scheduledAt } };
+  }
+  return outcome;
+}
+
 function addClaim(state, offer, sku, requestId, now, status = "pending") {
   const id = `DEMO-C${state.nextOrder.toString().padStart(3, "0")}`;
-  const number = newClaimOrderNumber(new Set(state.orders.map((order) => order.number)));
+  const number = unusedOrderNumber(state);
   const { source, listing, original } = offer;
   const { country, currency, product, shipBy } = source;
   const order = {
@@ -98,7 +121,7 @@ export function upgradeState(state, now = nowFor(state)) {
   }
   if (state.orders.every((order) => order.number)) return state;
 
-  const issued = new Set(state.orders.map((order) => order.number));
+  const issued = new Set([...state.orders.map((order) => order.number), ...state.sources.map((source) => source.id)]);
   const orders = state.orders.map((order) => {
     if (order.number) return order;
     const number = newClaimOrderNumber(issued);

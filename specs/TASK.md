@@ -95,3 +95,10 @@
 - 商品／规格列增加商品 ID。操作按状态提供标记发货、修改单号、取消订单，物流单号移至发货／物流列作为详情入口。结算列展示待结算或已结算及日期，已取消留空。
 - Windows Chrome 使用隔离样例实测发货、空单号校验、改号、物流与运营同步、取消、刷新持久化和 480px 窄屏。在 Codex 右侧预览核对商品 ID、三种结算显示和操作。JavaScript 语法检查及 12 组模型测试通过。
 - 修改 `docs/claim-app.js`、`docs/claim-model.js`、`docs/claim-views.js`、`docs/claim.css`、`docs/index.html`、`specs/PRD.md`、`specs/DESIGN.md`、`specs/TASK.md` 和 `specs/CHANGELOG.md`。
+
+## 2026-12-08 · 商家新可抢订单提醒
+
+- 分支 `main`，基线 `76c6c75d3d6f96c559cfb98af4ca5d99a6ffc847`。首次进入商家工作区及切换店铺时检查未提醒订单。在前台每 60 秒模拟服务 Push，顶部「模拟 Push」可立即生成一笔符合本店匹配条件的演示原单。当前演示使用本地状态与浏览器会话，真实登录和服务 Push 待对接。
+- 弹窗宽度上限 480px，最多预览三笔。支持稍后查看、Esc 关闭并恢复焦点，或前往抢单池定位订单。正在操作其他弹窗时延后提醒。
+- JavaScript 语法检查及 14 组模型测试通过。Windows Chrome 158.0.8127.108 通过本地静态 HTTP 实测进入提醒、店铺隔离、刷新去重、手动触发、定位订单、运营入口隐藏和 Esc 焦点恢复。在模拟项目子路径下缩短定时器验证自动送达及其他弹窗关闭后再提示。检查 1920、1440、1280 和 480px 布局，截图位于 `.tmp/claim-screens/`。
+- 修改 `docs/index.html`、`docs/claim.css`、`docs/claim-app.js`、`docs/claim-model.js`、`docs/claim-views.js`、`specs/PRD.md`、`specs/DESIGN.md`、`specs/TASK.md` 和 `specs/CHANGELOG.md`。弹窗样式和文案待业务确认。
