@@ -102,3 +102,9 @@
 - 弹窗宽度上限 480px，最多预览三笔。支持稍后查看、Esc 关闭并恢复焦点，或前往抢单池定位订单。正在操作其他弹窗时延后提醒。
 - JavaScript 语法检查及 14 组模型测试通过。Windows Chrome 158.0.8127.108 通过本地静态 HTTP 实测进入提醒、店铺隔离、刷新去重、手动触发、定位订单、运营入口隐藏和 Esc 焦点恢复。在模拟项目子路径下缩短定时器验证自动送达及其他弹窗关闭后再提示。检查 1920、1440、1280 和 480px 布局，截图位于 `.tmp/claim-screens/`。
 - 修改 `docs/index.html`、`docs/claim.css`、`docs/claim-app.js`、`docs/claim-model.js`、`docs/claim-views.js`、`specs/PRD.md`、`specs/DESIGN.md`、`specs/TASK.md` 和 `specs/CHANGELOG.md`。弹窗样式和文案待业务确认。
+
+## 2026-12-09 · 手动模拟 Push
+
+- 分支 `main`，基线 `806e2a2c66bed6d8a5e6984e463dc3760923e849`。移除定时模拟推送及其间隔状态逻辑。每次点击「模拟 Push」才生成一笔演示原单。进店提醒继续检查已有订单。
+- 在 Codex 右侧预览通过本地静态 HTTP 实测。加载新版后前台闲置 62 秒，订单数未增加且未弹窗。点击「模拟 Push」后新增一笔，提醒显示 1 笔。关闭提醒后按钮可再次使用。JavaScript 语法检查和 14 组模型测试通过。
+- 修改 `docs/claim-app.js`、`docs/claim-model.js`、`docs/index.html`、`specs/PRD.md`、`specs/TASK.md` 和 `specs/CHANGELOG.md`。

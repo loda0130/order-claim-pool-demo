@@ -1,6 +1,6 @@
 import { HOUR, products, shops, skus } from "./claim-data.js";
 import {
-  initialState, isPending, nowFor, ORDER_PUSH_INTERVAL, poolOrders, simulateCompetingClaim, simulateOrderPush, submitClaim,
+  initialState, isPending, nowFor, poolOrders, simulateCompetingClaim, simulateOrderPush, submitClaim,
   updateOrders, updateTrackingNumber, upgradeState,
 } from "./claim-model.js";
 import {
@@ -373,20 +373,19 @@ function showOrderReminder(trigger) {
   }
 }
 
-async function receiveOrderPush(trigger) {
-  if (view === "ops" || document.hidden) return;
+async function simulatePush(trigger) {
+  if (view === "ops") return;
   const recipient = shop;
-  if (trigger) trigger.disabled = true;
+  trigger.disabled = true;
   try {
-    const scheduledAt = trigger ? undefined : Date.now();
-    const outcome = await changeState((current, now) => simulateOrderPush(current, recipient, now, scheduledAt));
+    const outcome = await changeState((current, now) => simulateOrderPush(current, recipient, now));
     if (outcome.source) render();
-    if (trigger && !outcome.source) feedback("当前店铺暂无可模拟的同款订单。");
+    else feedback("当前店铺暂无可模拟的同款订单。");
     showOrderReminder(shop === recipient ? trigger : undefined);
   } catch {
-    if (trigger) feedback("模拟 Push 暂未完成，请重试。", true);
+    feedback("模拟 Push 暂未完成，请重试。", true);
   } finally {
-    if (trigger) trigger.disabled = false;
+    trigger.disabled = false;
   }
 }
 
@@ -613,7 +612,7 @@ const actions = {
       <li>已揽收${sub(stamp(shippedAt))}</li></ul></section>`, button);
   },
   ship: (button, id) => openAction("ship", [id], button),
-  "simulate-push": receiveOrderPush,
+  "simulate-push": simulatePush,
   "open-reminded-orders": openRemindedOrders,
   tracking: (button, id) => openAction("tracking", [id], button),
   cancel: (button, id) => openAction("cancel", [id], button),
@@ -644,4 +643,3 @@ document.addEventListener("click", async (event) => {
 renderRoute();
 showOrderReminder();
 setInterval(refreshClock, 1000);
-setInterval(receiveOrderPush, ORDER_PUSH_INTERVAL);
