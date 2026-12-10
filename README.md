@@ -37,20 +37,47 @@
 | `specs/references/` | 可共享的需求参考资料 |
 | `docs/` | 页面、样式、脚本和 Pages 发布目录 |
 | `docs/assets/` | 页面公共资源 |
+| [serve.mjs](serve.mjs)、[launch.mjs](launch.mjs) | 仅监听本机的工作台和启动器 |
+| `启动Demo.bat`、`启动Demo.command` | Windows 和 macOS 的双击入口 |
 
 ## 本地运行
 
-在仓库根目录用 Python 3 启动静态服务器，然后打开 [http://127.0.0.1:8000/](http://127.0.0.1:8000/)。
+安装 Node.js 18 或更高版本。在 Windows 双击根目录的 `启动Demo.bat`，在 macOS 双击 `启动Demo.command`。启动器会打开系统默认浏览器，并在启动窗口显示项目名称、实际访问地址和停止方式。在启动窗口按 Ctrl+C 停止本次服务。
+
+启动器优先用 4173。端口被其他服务占用时会选择其他端口。验证到本项目已运行时复用原地址。若 macOS 上的文件缺少执行权限，在项目根目录运行 `chmod +x '启动Demo.command'` 后重试。
+
+也可以在仓库根目录手动启动，再打开终端显示的地址，默认是 [http://127.0.0.1:4173/](http://127.0.0.1:4173/)。
 
 ```sh
-python -m http.server 8000 --bind 127.0.0.1 --directory docs
+node serve.mjs
 ```
 
-如果系统使用 `python3` 命令，将上例中的 `python` 换成 `python3`。使用当前版本的 Chrome、Edge、Firefox 或 Safari。页面只使用原生 HTML、CSS 和 JavaScript，无需安装前端依赖或构建。
+该服务只监听 `127.0.0.1`，按项目目录读写 PRD 和纪要。手动启动时可用 `node serve.mjs 4174` 指定端口。页面只使用原生 HTML、CSS 和 JavaScript，无需安装前端依赖或构建。只浏览静态 Demo 时，可双击 `docs/index.html` 或使用任意本地静态服务。
 
 ## 样式和组件
 
 页面通过 `docs/styles.css` 加载布局和公共样式。设计 Token 位于 [ui/tokens.css](docs/ui/tokens.css)，基础组件样式位于 [ui/components.css](docs/ui/components.css)。开发时从 [组件库](docs/components.html) 选用现有结构，按 [设计规范](specs/DESIGN.md) 使用全宽工作区和紧凑控件。抢单交互入口为 `docs/claim-app.js`，组件库交互由 `docs/app.js` 提供。
+
+## 说明PRD
+
+从本地工作台点击「说明PRD」。上方在 Markdown 中记录背景、依赖和注意事项，关闭时保存到 `specs/PRD_CONTEXT.md`。支持直接粘贴 PNG、JPG 或 WebP，每次保存最多 5 张，单张不超过 4 MiB。图片和引用一并保存，图片位于 `specs/references/prd-images/`。
+
+下方只读展示本项目现有的 `specs/PRD.md`。日常小改更新任务和变更记录。需要刷新说明时，在 Codex 中发送「更新说明PRD」，按已确认的需求和实际实现更新业务 PRD。
+
+跨设备交接时，通过 Git 一并同步 Markdown 和引用的图片。
+
+## 会议纪要
+
+1. 双击启动文件打开本地工作台。点击右上角「会议纪要」时，自动从当前项目的 `specs/MEETING_NOTES.md` 读取最新记录。
+2. 上方「Codex 修改事项」记录需要修改 Demo 的意见。红点表示待处理，绿点表示已处理。下方「业务备忘」记录开发依赖、上线准备等事项，无处理状态。两个区域都可直接逐行编辑。Enter 跳到下一条，末行按 Enter 新增一条，Shift + Enter 在同一条内换行。
+3. 点击「关闭」，将改动保存到同一个文件。写入失败时草稿留在当前页。删除已保存的记录会将它移出清单，文件保留其历史。
+4. 用 GitHub Desktop 或 Git 提交并 Push `specs/MEETING_NOTES.md`。在另一台电脑 Pull 后，再打开纪要即可看到新内容。在对应项目的 Codex 中发送「读取会议纪要」，它只处理上方的修改事项并回写状态与实际完成时间。
+
+已完成、处理中的意见可点击「追加修改」，在末尾生成有独立编号的待办。待确认事项的正文补充保存后重新进入待处理。若打开后状态被 Codex 更新，关闭保存会保留草稿，可用「追加修改」把已输入的文字转成新事项。
+
+纪要保存在项目文件中，并随 Git 同步。**Public 仓库的 `specs/` 文件可被公开读取。** 请勿在公开仓库记录凭据、真实隐私数据、内部生产接口或未获授权的会议内容。需要同步敏感纪要时，请使用 Private 仓库。
+
+旧项目接入见 [会议纪要迁移指南](specs/MEETING_NOTES_MIGRATION.md)。
 
 ## Git 协作
 

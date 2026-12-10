@@ -1,349 +1,363 @@
-import { countries, HOUR, originalOrderNumber, products, shops, skus } from "./claim-data.js";
-import { settlementFor, sourceSku, totals } from "./claim-model.js";
+globalThis.ClaimViews = (() => {
+  "use strict";
 
-export const statuses = { pending: "待发货", shipped: "已发货", signed: "已签收", cancelled: "已取消" };
-export const myTabs = { all: "全部", ...statuses };
-export const opsTabs = { pending: "待抢订单", claimed: "已抢订单", expired: "过期订单" };
+  const { countries, HOUR, originalOrderNumber, products, shops, skus } = globalThis.ClaimData;
+  const { settlementFor, sourceSku, totals } = globalThis.ClaimModel;
 
-const formats = new Map();
-export function money(amount, currency) {
-  if (!formats.has(currency)) {
-    formats.set(currency, new Intl.NumberFormat("en-IE", { style: "currency", currency }));
+  const statuses = { pending: "待发货", shipped: "已发货", signed: "已签收", cancelled: "已取消" };
+  const myTabs = { all: "全部", ...statuses };
+  const opsTabs = { pending: "待抢订单", claimed: "已抢订单", expired: "过期订单" };
+
+  const formats = new Map();
+  function money(amount, currency) {
+    if (!formats.has(currency)) {
+      formats.set(currency, new Intl.NumberFormat("en-IE", { style: "currency", currency }));
+    }
+    return formats.get(currency).format(amount / 100);
   }
-  return formats.get(currency).format(amount / 100);
-}
 
-const clock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const calendar = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
-const time = (at) => clock.format(at);
-export const date = (at) => calendar.format(at).replaceAll("/", "-");
-export const stamp = (at) => `${date(at)} ${time(at)}`;
-export const countryText = (code) => `${countries[code]} ${code}`;
+  const clock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const calendar = new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+  const time = (at) => clock.format(at);
+  const date = (at) => calendar.format(at).replaceAll("/", "-");
+  const stamp = (at) => `${date(at)} ${time(at)}`;
+  const countryText = (code) => `${countries[code]} ${code}`;
 
-export function countdown(at, now) {
-  const seconds = Math.ceil((at - now) / 1000);
-  if (seconds <= 0) return "已过期";
-  const span = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((value) => String(value).padStart(2, "0")).join(":");
-  return at - now <= HOUR ? `即将到期 · ${span}` : span;
-}
+  function countdown(at, now) {
+    const seconds = Math.ceil((at - now) / 1000);
+    if (seconds <= 0) return "已过期";
+    const span = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+      .map((value) => String(value).padStart(2, "0")).join(":");
+    return at - now <= HOUR ? `即将到期 · ${span}` : span;
+  }
 
-const countryOptions = Object.keys(countries).map((code) => [code, countryText(code)]);
-const categoryOptions = [...new Set(Object.values(products).flatMap(({ category }) => category))].map((name) => [name, name]);
-const shippingOptions = [["none", "暂无物流"], ["shipped", "运输中"], ["signed", "已签收"]];
-const formatOptions = (options) => `<option value="">全部</option>${options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}`;
+  const countryOptions = Object.keys(countries).map((code) => [code, countryText(code)]);
+  const categoryOptions = [...new Set(Object.values(products).flatMap(({ category }) => category))].map((name) => [name, name]);
+  const shippingOptions = [["none", "暂无物流"], ["shipped", "运输中"], ["signed", "已签收"]];
+  const formatOptions = (options) => `<option value="">全部</option>${options.map(([value, label]) => `<option value="${value}">${label}</option>`).join("")}`;
 
-const fields = {
-  pool: [
-    ["country", "目的地", countryOptions], ["category", "类目", categoryOptions],
-    ["remaining", "剩余时间", [["1", "1 小时内"], ["6", "1–6 小时"], ["24", "6 小时以上"]]],
-  ],
-  mine: [
-    ["order", "承接订单号", "输入订单号"], ["status", "发货状态", Object.entries(statuses)],
-    ["shipping", "物流状态", shippingOptions], ["date", "接单日期", "date"],
-  ],
-  claimed: [
-    ["source", "来源订单号", "输入原订单号"], ["order", "承接订单号", "输入新订单号"],
-    ["merchant", "原商家", "输入原商家"], ["shop", "承接商家", "输入承接商家"],
-    ["country", "目的国", countryOptions],
-  ],
-  pending: [
-    ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
-    ["reason", "入池原因", [["商家主动无法发货", "商家主动无法发货"], ["发货超时", "发货超时"]]],
-    ["country", "目的国", countryOptions],
-  ],
-  expired: [
-    ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
-    ["country", "目的国", countryOptions],
-  ],
-};
-
-export function filterForm(mode) {
-  const controls = fields[mode].map(([key, label, options]) => {
-    const control = Array.isArray(options)
-      ? `<select name="${key}">${formatOptions(options)}</select>`
-      : options === "date" ? `<input type="date" name="${key}">`
-        : `<input type="search" name="${key}" placeholder="${options}">`;
-    return `<label class="field">${label}${control}</label>`;
-  });
-  const additional = controls.slice(4).join("");
-  return `<div class="filter-grid">${controls.slice(0, 4).join("")}</div>
-    <div class="filter-actions"><button class="button button-primary" type="submit">查询</button>
-    <button class="button button-secondary" type="reset">重置</button></div>
-    ${additional ? `<details class="more-filters"><summary>更多筛选</summary><div class="filter-grid">${additional}</div></details>` : ""}`;
-}
-
-const includes = (value, search) => !search || value.toLowerCase().includes(search);
-const equals = (value, filter) => !filter || value === filter;
-
-export function filterPool({ source }, filters, now) {
-  const limit = Number(filters.remaining);
-  const lower = { 1: 0, 6: 1, 24: 6 };
-  const left = (source.expiresAt - now) / HOUR;
-  return equals(source.country, filters.country)
-    && (!filters.category || products[source.product].category.includes(filters.category))
-    && (!limit || (left > lower[limit] && left <= limit));
-}
-
-export function filterMine(order, filters) {
-  return includes(order.number, filters.order) && equals(order.status, filters.status)
-    && equals(order.shipping ? order.status : "none", filters.shipping)
-    && equals(date(order.claimedAt), filters.date);
-}
-
-export function filterSources(source, filters) {
-  return includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant)
-    && equals(source.reason, filters.reason) && equals(source.country, filters.country);
-}
-
-export function filterClaimed(order, sources, filters) {
-  return includes(order.number, filters.order) && includes(shops[order.shop].name, filters.shop)
-    && equals(order.country, filters.country)
-    && sources.some((source) => includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant));
-}
-
-export const sub = (value) => `<span class="record-id">${value}</span>`;
-export const escapeText = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const assetVersion = new URL(import.meta.url).search;
-const imagePath = (image) => `./assets/claim/${image}.png${assetVersion}`;
-export const thumbnail = (image, size = 42) => `<img class="thumbnail" src="${imagePath(image)}" alt="" width="${size}" height="${size}">`;
-const skuNames = (lines) => lines.map((line) => `${skus[line.sku].name} × ${line.quantity}`).join("、");
-const numeric = (value) => `<td class="numeric">${value}</td>`;
-const columns = (labels) => labels.map((column) => {
-  const [label, className] = Array.isArray(column) ? column : [column, ""];
-  return `<th scope="col" class="${className}">${label}</th>`;
-}).join("");
-
-function productCell(productId, lines, { productCode, image = products[productId].image } = {}) {
-  const product = products[productId];
-  return `<div class="item-cell">${thumbnail(image)}<div>
-    <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${sub(skuNames(lines))}
-    ${sub(product.category.join(" › "))}</div></div>`;
-}
-
-function button(label, action, id, style = "text") {
-  return `<button class="button button-${style}" type="button" data-action="${action}" data-id="${id}">${label}</button>`;
-}
-const actionCell = (...buttons) => `<td class="action-cell"><div class="row-actions">${buttons.join("")}</div></td>`;
-const selectionBox = (id, label, checked) => `<input type="checkbox" data-select="${id}" aria-label="${label}"${checked ? " checked" : ""}>`;
-const deadline = (at, now) => `<span class="time-left" data-deadline="${at}" data-urgent="${at - now <= HOUR}">${countdown(at, now)}</span>`;
-export function destinationText(source) {
-  const { region, city, district, postalCode } = source.destination;
-  return `<strong>${countryText(source.country)}</strong>${sub(escapeText(region))}${sub(`${escapeText(city)} · ${escapeText(district)}`)}${sub(`邮编 ${escapeText(postalCode)}`)}`;
-}
-
-export function originalSkuSummary({ source, original }, preview = false) {
-  const product = products[source.product];
-  const sku = skus[original.sku];
-  const image = thumbnail(sku.image, preview ? 88 : 80);
-  const count = original.quantity >= 2
-    ? `<strong class="quantity-highlight">${original.quantity}</strong>`
-    : original.quantity;
-  return `<div class="original-sku">
-    ${preview ? `<button type="button" class="sku-image-button" data-action="sku-preview" data-id="${source.id}"
-      data-sku="${original.sku}" data-product="${source.product}" aria-label="放大查看 ${product.name} ${sku.name} 图片">${image}</button>` : image}
-    <div>
-      <span class="record-name">${product.name}</span>${sub(`${sku.name} × ${count} 件`)}
-      ${sub(product.category.join(" › "))}
-      <p class="original-income">收入金额 <strong>${money(source.income, source.currency)}</strong></p>
-    </div>
-  </div>`;
-}
-
-export function skuChoices(listing, selected) {
-  return listing.skus.map((id) => {
-    const sku = skus[id];
-    return `<label class="sku-choice">
-      <input type="radio" name="fulfillment-sku" value="${id}"${id === selected ? " checked" : ""}>
-      ${thumbnail(sku.image, 76)}
-      <span>${sku.name}</span>
-    </label>`;
-  }).join("");
-}
-
-function galleryImage(src, label) {
-  return `<figure class="comparison-figure"><img src="${imagePath(src)}" alt="${label}" width="288" height="288">
-    <figcaption>${label}</figcaption></figure>`;
-}
-
-export function comparisonDetails({ source, original, listing }) {
-  const sourceSkuInfo = skus[original.sku];
-  const originalName = products[source.product].name;
-  const listingName = products[listing.product].name;
-  return `<div class="comparison-grid">
-    <section class="comparison-original">
-      <h3>原订单 SKU</h3>
-      ${galleryImage(sourceSkuInfo.image, `${originalName} · ${sourceSkuInfo.name}`)}
-    </section>
-    <section class="comparison-catalog">
-      <h3>本店匹配商品</h3>
-      <p class="comparison-name">${listingName} ${sub(`商品 ID ${listing.id}`)}</p>
-      <h4>全部 SKU</h4>
-      <div class="comparison-gallery">${listing.skus.map((id) => galleryImage(skus[id].image, skus[id].name)).join("")}</div>
-      <h4>主图</h4>
-      ${galleryImage(listing.image, `${listingName}主图`)}
-      <h4>详情图</h4>
-      ${galleryImage(listing.detail, `${listingName}详情图`)}
-    </section>
-  </div>`;
-}
-
-export function skuImagePreview(productId, skuId) {
-  const product = products[productId];
-  const sku = skus[skuId];
-  return `<figure class="sku-preview">
-    <img src="${imagePath(sku.image)}" alt="${product.name}，${sku.name}" width="288" height="288">
-    <figcaption>${product.name}</figcaption>
-  </figure>`;
-}
-
-function statusCell(order, linkTracking = false) {
-  const classes = { pending: "badge-pending", shipped: "badge-active", signed: "badge-info", cancelled: "badge-inactive" };
-  const number = order.shipping && escapeText(order.shipping.number);
-  const tracking = order.shipping && (linkTracking ? button(number, "logistics", order.id) : number);
-  const shipping = tracking ? sub(`${tracking} · ${order.status === "signed" ? "已签收" : "运输中"}`) : sub("—");
-  return `<span class="badge ${classes[order.status]}">${statuses[order.status]}</span>${shipping}`;
-}
-
-function settlementCell(order) {
-  const settlement = settlementFor(order);
-  if (!settlement) return "";
-  const settled = settlement.status === "settled";
-  return `<span class="badge ${settled ? "badge-active" : "badge-pending"}">${settled ? "已结算" : "待结算"}</span>
-    ${sub(`${settled ? "结算" : "待结算"} ${date(settlement.date)}`)}`;
-}
-
-const amountCell = (items, currency, income) => {
-  const amount = totals(items);
-  return numeric(`${money(income ?? amount.amount, currency)}${sub(`${amount.quantity} 件`)}`);
-};
-
-export function tableHead(mode) {
-  const sets = {
-    pool: [["商品 / 类目", "product-column"], ["图片匹配", "similar-column"], ["目的地", "destination-column"],
-      ["剩余时间 / 时限", "time-column"], ["操作", "action-cell"]],
-    mine: [[selectionBox("page", "选择本页待发货订单", false), "selection-cell"], ["承接单 / 接单时间", "order-column"],
-      ["商品 / 规格", "product-column"], "目的国", ["金额 / 件数", "numeric"], ["发货 / 物流", "shipping-column"],
-      ["结算", "settlement-column"], ["操作", "action-cell"]],
-    pending: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
-      ["剩余金额 / 件数", "numeric"], ["截止 / 剩余时间", "time-column"], ["操作", "action-cell"]],
-    expired: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
-      ["过期金额 / 件数", "numeric"], ["到期时间", "time-column"], "退款状态", ["操作", "action-cell"]],
+  const fields = {
+    pool: [
+      ["country", "目的地", countryOptions], ["category", "类目", categoryOptions],
+      ["remaining", "剩余时间", [["1", "1 小时内"], ["6", "1–6 小时"], ["24", "6 小时以上"]]],
+    ],
+    mine: [
+      ["order", "承接订单号", "输入订单号"], ["status", "发货状态", Object.entries(statuses)],
+      ["shipping", "物流状态", shippingOptions], ["date", "接单日期", "date"],
+    ],
+    claimed: [
+      ["source", "来源订单号", "输入原订单号"], ["order", "承接订单号", "输入新订单号"],
+      ["merchant", "原商家", "输入原商家"], ["shop", "承接商家", "输入承接商家"],
+      ["country", "目的国", countryOptions],
+    ],
+    pending: [
+      ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
+      ["reason", "入池原因", [["商家主动无法发货", "商家主动无法发货"], ["发货超时", "发货超时"]]],
+      ["country", "目的国", countryOptions],
+    ],
+    expired: [
+      ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
+      ["country", "目的国", countryOptions],
+    ],
   };
-  if (mode !== "claimed") return `<tr>${columns(sets[mode])}</tr>`;
-  return `<tr class="grouped-head"><th scope="col" rowspan="2" class="product-column">商品 / 目的国</th>
-    <th scope="colgroup" colspan="2">来源</th><th scope="colgroup" colspan="2">承接</th>
-    <th scope="colgroup" colspan="2">履约</th><th scope="col" rowspan="2" class="action-cell">操作</th></tr>
-    <tr>${columns(["原订单", "原商家", ["承接单 / 接单时间", "order-column"], ["金额 / 件数", "numeric"],
-      ["最晚上网时间", "time-column"], ["发货 / 物流", "shipping-column"]])}</tr>`;
-}
 
-export function poolRow(offer, now) {
-  const { source, listing, similarity } = offer;
-  return `<tr><td>${originalSkuSummary(offer, true)}</td>
-    <td><div class="item-cell">${thumbnail(listing.image, 50)}<div>
-      <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}
-      ${button("对比图片", "compare-images", source.id)}
-    </div></div></td>
-    <td class="destination-cell">${destinationText(source)}</td>
-    <td>${deadline(source.expiresAt, now)}${sub(`支付 ${stamp(source.paidAt)}`)}${sub(`最晚上网 ${stamp(source.shipBy)}`)}</td>
-    ${actionCell(button("查看详情", "pool-detail", source.id), button("立即抢单", "claim", source.id, "primary"))}</tr>`;
-}
+  function filterForm(mode) {
+    const controls = fields[mode].map(([key, label, options]) => {
+      const control = Array.isArray(options)
+        ? `<select name="${key}">${formatOptions(options)}</select>`
+        : options === "date" ? `<input type="date" name="${key}">`
+          : `<input type="search" name="${key}" placeholder="${options}">`;
+      return `<label class="field">${label}${control}</label>`;
+    });
+    const additional = controls.slice(4).join("");
+    return `<div class="filter-grid">${controls.slice(0, 4).join("")}</div>
+      <div class="filter-actions"><button class="button button-primary" type="submit">查询</button>
+      <button class="button button-secondary" type="reset">重置</button></div>
+      ${additional ? `<details class="more-filters"><summary>更多筛选</summary><div class="filter-grid">${additional}</div></details>` : ""}`;
+  }
 
-export function reminderItems(offers) {
-  return offers.map(({ source, original }) => `<li class="reminder-item">
-    ${thumbnail(skus[original.sku].image, 36)}
-    <div><span class="record-name">${products[source.product].name}</span>
-      ${sub(`${skus[original.sku].name} × ${original.quantity} 件 · ${countryText(source.country)}`)}
-    </div>
-    <strong class="reminder-income">${money(source.income, source.currency)}</strong>
-  </li>`).join("");
-}
+  const includes = (value, search) => !search || value.toLowerCase().includes(search);
+  const equals = (value, filter) => !filter || value === filter;
 
-export function mineRow(order, selected) {
-  const pending = order.status === "pending";
-  const actions = [];
-  if (pending) actions.push(button("标记发货", "ship", order.id), button("取消订单", "cancel", order.id, "delete"));
-  if (order.status === "shipped" && order.shipping) actions.push(button("修改单号", "tracking", order.id));
-  const productCode = order.listingId ?? products[order.product].id;
-  const image = order.listingId ? skus[order.items[0].sku].image : undefined;
-  return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
-    <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
-    <td>${productCell(order.product, order.items, { productCode, image })}</td><td>${countryText(order.country)}</td>
-    ${amountCell(order.items, order.currency)}<td class="shipping-cell">${statusCell(order, true)}${sub(`最晚上网 ${stamp(order.shipBy)}`)}
-    ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...actions)}</tr>`;
-}
+  function filterPool({ source }, filters, now) {
+    const limit = Number(filters.remaining);
+    const lower = { 1: 0, 6: 1, 24: 6 };
+    const left = (source.expiresAt - now) / HOUR;
+    return equals(source.country, filters.country)
+      && (!filters.category || products[source.product].category.includes(filters.category))
+      && (!limit || (left > lower[limit] && left <= limit));
+  }
 
-export function sourceRow(source, mode, now) {
-  const expired = mode === "expired";
-  const lines = sourceLines(source);
-  return `<tr><td><span class="record-name">${originalOrderNumber(source)}</span></td>
-    <td>${source.merchant}${sub(source.owner)}</td>
-    <td>${source.reason}</td><td>${productCell(source.product, lines, { productCode: products[source.product].id })}</td><td>${countryText(source.country)}</td>
-    ${amountCell(lines, source.currency, source.income)}<td>${stamp(source.expiresAt)}${expired ? "" : sub(deadline(source.expiresAt, now))}</td>
-    ${expired ? '<td><span class="badge badge-inactive">待处理</span></td>' : ""}
-    ${actionCell(button("查看详情", "source-detail", source.id))}</tr>`;
-}
+  function filterMine(order, filters) {
+    return includes(order.number, filters.order) && equals(order.status, filters.status)
+      && equals(order.shipping ? order.status : "none", filters.shipping)
+      && equals(date(order.claimedAt), filters.date);
+  }
 
-export function claimedRow(order, sources) {
-  return `<tr><td>${productCell(order.product, order.items, { image: order.listingId ? skus[order.items[0].sku].image : undefined })}${sub(countryText(order.country))}</td>
-    <td>${sources.map(originalOrderNumber).join("<br>")}</td>
-    <td>${[...new Set(sources.map(({ merchant }) => merchant))].join("<br>")}</td>
-    <td><span class="record-name">${order.number}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
-    ${amountCell(order.items, order.currency)}<td>${stamp(order.shipBy)}</td><td>${statusCell(order)}</td>
-    ${actionCell(button("查看详情", "claimed-detail", order.id))}</tr>`;
-}
+  function filterSources(source, filters) {
+    return includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant)
+      && equals(source.reason, filters.reason) && equals(source.country, filters.country);
+  }
 
-export function detailsList(entries) {
-  return `<dl class="detail-grid">${entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
-}
+  function filterClaimed(order, sources, filters) {
+    return includes(order.number, filters.order) && includes(shops[order.shop].name, filters.shop)
+      && equals(order.country, filters.country)
+      && sources.some((source) => includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant));
+  }
 
-function detailTable(title, labels, rows) {
-  return `<section class="detail-section"><h3>${title}</h3>
-    <div class="table-scroll" role="region" aria-label="${title}" tabindex="0"><table><thead><tr>${columns(labels)}</tr></thead>
-    <tbody>${rows.join("")}</tbody></table></div></section>`;
-}
+  const sub = (value) => `<span class="record-id">${value}</span>`;
+  const escapeText = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const assetVersion = new URL(document.currentScript.src).search;
+  const imagePath = (image) => `./assets/claim/${image}.png${assetVersion}`;
+  const thumbnail = (image, size = 42) => `<img class="thumbnail" src="${imagePath(image)}" alt="" width="${size}" height="${size}">`;
+  const skuNames = (lines) => lines.map((line) => `${skus[line.sku].name} × ${line.quantity}`).join("、");
+  const numeric = (value) => `<td class="numeric">${value}</td>`;
+  const columns = (labels) => labels.map((column) => {
+    const [label, className] = Array.isArray(column) ? column : [column, ""];
+    return `<th scope="col" class="${className}">${label}</th>`;
+  }).join("");
 
-export function itemDetails(productId, destination, currency, lines, quantityLabel) {
-  return `<div class="detail-product">${productCell(productId, lines, { image: lines.length === 1 ? skus[lines[0].sku].image : undefined })}${sub(destination)}</div>
-    ${detailTable("SKU 明细", ["SKU / 规格", [quantityLabel, "numeric"], ["收入金额", "numeric"]],
-      lines.map((line) => `<tr><td><div class="item-cell">${thumbnail(skus[line.sku].image)}${skus[line.sku].name}</div></td>
-      ${numeric(`${line.quantity} 件`)}${numeric(money(totals([line]).amount, currency))}</tr>`))}`;
-}
+  function productCell(productId, lines, { productCode, image = products[productId].image } = {}) {
+    const product = products[productId];
+    return `<div class="item-cell">${thumbnail(image)}<div>
+      <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${sub(skuNames(lines))}
+      ${sub(product.category.join(" › "))}</div></div>`;
+  }
 
-export function poolDetails(offer) {
-  const { source, listing } = offer;
-  const { coupon, promotion } = source.discounts;
-  return originalSkuSummary(offer) + detailsList([
-    ["原订单号", originalOrderNumber(source)], ["目的地", destinationText(source)], ["本店匹配商品 ID", listing.id],
-    ["支付时间", stamp(source.paidAt)], ["到期时间", stamp(source.expiresAt)], ["最晚上网时间", stamp(source.shipBy)],
-    ["优惠券抵扣", money(coupon, source.currency)], ["活动优惠", money(promotion, source.currency)],
-  ]);
-}
+  function button(label, action, id, style = "text") {
+    return `<button class="button button-${style}" type="button" data-action="${action}" data-id="${id}">${label}</button>`;
+  }
+  const actionCell = (...buttons) => `<td class="action-cell"><div class="row-actions">${buttons.join("")}</div></td>`;
+  const selectionBox = (id, label, checked) => `<input type="checkbox" data-select="${id}" aria-label="${label}"${checked ? " checked" : ""}>`;
+  const deadline = (at, now) => `<span class="time-left" data-deadline="${at}" data-urgent="${at - now <= HOUR}">${countdown(at, now)}</span>`;
+  function destinationText(source) {
+    const { region, city, district, postalCode } = source.destination;
+    return `<strong>${countryText(source.country)}</strong>${sub(escapeText(region))}${sub(`${escapeText(city)} · ${escapeText(district)}`)}${sub(`邮编 ${escapeText(postalCode)}`)}`;
+  }
 
-function sourceLines(source) {
-  const original = sourceSku(source);
-  return original ? [{ ...original, amount: source.income }] : source.items;
-}
+  function originalSkuSummary({ source, original }, preview = false) {
+    const product = products[source.product];
+    const sku = skus[original.sku];
+    const image = thumbnail(sku.image, preview ? 88 : 80);
+    const count = original.quantity >= 2
+      ? `<strong class="quantity-highlight">${original.quantity}</strong>`
+      : original.quantity;
+    return `<div class="original-sku">
+      ${preview ? `<button type="button" class="sku-image-button" data-action="sku-preview" data-id="${source.id}"
+        data-sku="${original.sku}" data-product="${source.product}" aria-label="放大查看 ${product.name} ${sku.name} 图片">${image}</button>` : image}
+      <div>
+        <span class="record-name">${product.name}</span>${sub(`${sku.name} × ${count} 件`)}
+        ${sub(product.category.join(" › "))}
+        <p class="original-income">收入金额 <strong>${money(source.income, source.currency)}</strong></p>
+      </div>
+    </div>`;
+  }
 
-export function sourceDetails(source, now) {
-  return detailsList([
-    ["原订单号", originalOrderNumber(source)], ["原商家 / 负责人", `${source.merchant} / ${source.owner}`], ["入池原因", source.reason],
-    ["商品 ID", products[source.product].id],
-    ["支付时间", stamp(source.paidAt)], ["入池时间", stamp(source.addedAt)], ["到期时间", stamp(source.expiresAt)],
-    ["最晚上网时间", stamp(source.shipBy)], ["抢单状态", source.claimId ? "已承接" : source.expiresAt <= now ? "已过期 · 模拟退款待处理" : "待抢"],
-  ]) + itemDetails(source.product, countryText(source.country), source.currency, sourceLines(source), "原单数量");
-}
+  function skuChoices(listing, selected) {
+    return listing.skus.map((id) => {
+      const sku = skus[id];
+      return `<label class="sku-choice">
+        <input type="radio" name="fulfillment-sku" value="${id}"${id === selected ? " checked" : ""}>
+        ${thumbnail(sku.image, 76)}
+        <span>${sku.name}</span>
+      </label>`;
+    }).join("");
+  }
 
-export function orderDetails(order, sources) {
-  const entries = [["承接订单号", order.number], ["承接商家", shops[order.shop].name],
-    ["接单时间", stamp(order.claimedAt)], ["最晚上网时间", stamp(order.shipBy)], ["履约状态", statusCell(order)]];
-  if (order.listingId) entries.push(["承接商品 ID", order.listingId]);
-  if (order.refund) entries.push(["模拟退款", order.refund]);
-  const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
-    ["数量", "numeric"], ["收入金额", "numeric"]],
-    sources.flatMap((source) => sourceLines(source).map((line) => `<tr><td>${originalOrderNumber(source)}</td><td>${source.merchant}${sub(source.owner)}</td>
-      <td>${skus[line.sku].name}</td>${numeric(`${line.quantity} 件`)}
-      ${numeric(money(totals([line]).amount, source.currency))}</tr>`))) : "";
-  return detailsList(entries) + itemDetails(order.product, countryText(order.country), order.currency, order.items, "承接件数") + allocations;
-}
+  function galleryImage(src, label) {
+    return `<figure class="comparison-figure"><img src="${imagePath(src)}" alt="${label}" width="288" height="288">
+      <figcaption>${label}</figcaption></figure>`;
+  }
+
+  function comparisonDetails({ source, original, listing }) {
+    const sourceSkuInfo = skus[original.sku];
+    const originalName = products[source.product].name;
+    const listingName = products[listing.product].name;
+    return `<div class="comparison-grid">
+      <section class="comparison-original">
+        <h3>原订单 SKU</h3>
+        ${galleryImage(sourceSkuInfo.image, `${originalName} · ${sourceSkuInfo.name}`)}
+      </section>
+      <section class="comparison-catalog">
+        <h3>本店匹配商品</h3>
+        <p class="comparison-name">${listingName} ${sub(`商品 ID ${listing.id}`)}</p>
+        <h4>全部 SKU</h4>
+        <div class="comparison-gallery">${listing.skus.map((id) => galleryImage(skus[id].image, skus[id].name)).join("")}</div>
+        <h4>主图</h4>
+        ${galleryImage(listing.image, `${listingName}主图`)}
+        <h4>详情图</h4>
+        ${galleryImage(listing.detail, `${listingName}详情图`)}
+      </section>
+    </div>`;
+  }
+
+  function skuImagePreview(productId, skuId) {
+    const product = products[productId];
+    const sku = skus[skuId];
+    return `<figure class="sku-preview">
+      <img src="${imagePath(sku.image)}" alt="${product.name}，${sku.name}" width="288" height="288">
+      <figcaption>${product.name}</figcaption>
+    </figure>`;
+  }
+
+  function statusCell(order, linkTracking = false) {
+    const classes = { pending: "badge-pending", shipped: "badge-active", signed: "badge-info", cancelled: "badge-inactive" };
+    const number = order.shipping && escapeText(order.shipping.number);
+    const tracking = order.shipping && (linkTracking ? button(number, "logistics", order.id) : number);
+    const shipping = tracking ? sub(`${tracking} · ${order.status === "signed" ? "已签收" : "运输中"}`) : sub("—");
+    return `<span class="badge ${classes[order.status]}">${statuses[order.status]}</span>${shipping}`;
+  }
+
+  function settlementCell(order) {
+    const settlement = settlementFor(order);
+    if (!settlement) return "";
+    const settled = settlement.status === "settled";
+    return `<span class="badge ${settled ? "badge-active" : "badge-pending"}">${settled ? "已结算" : "待结算"}</span>
+      ${sub(`${settled ? "结算" : "待结算"} ${date(settlement.date)}`)}`;
+  }
+
+  const amountCell = (items, currency, income) => {
+    const amount = totals(items);
+    return numeric(`${money(income ?? amount.amount, currency)}${sub(`${amount.quantity} 件`)}`);
+  };
+
+  function tableHead(mode) {
+    const sets = {
+      pool: [["商品 / 类目", "product-column"], ["图片匹配", "similar-column"], ["目的地", "destination-column"],
+        ["剩余时间 / 时限", "time-column"], ["操作", "action-cell"]],
+      mine: [[selectionBox("page", "选择本页待发货订单", false), "selection-cell"], ["承接单 / 接单时间", "order-column"],
+        ["商品 / 规格", "product-column"], "目的国", ["金额 / 件数", "numeric"], ["发货 / 物流", "shipping-column"],
+        ["结算", "settlement-column"], ["操作", "action-cell"]],
+      pending: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
+        ["剩余金额 / 件数", "numeric"], ["截止 / 剩余时间", "time-column"], ["操作", "action-cell"]],
+      expired: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
+        ["过期金额 / 件数", "numeric"], ["到期时间", "time-column"], "退款状态", ["操作", "action-cell"]],
+    };
+    if (mode !== "claimed") return `<tr>${columns(sets[mode])}</tr>`;
+    return `<tr class="grouped-head"><th scope="col" rowspan="2" class="product-column">商品 / 目的国</th>
+      <th scope="colgroup" colspan="2">来源</th><th scope="colgroup" colspan="2">承接</th>
+      <th scope="colgroup" colspan="2">履约</th><th scope="col" rowspan="2" class="action-cell">操作</th></tr>
+      <tr>${columns(["原订单", "原商家", ["承接单 / 接单时间", "order-column"], ["金额 / 件数", "numeric"],
+        ["最晚上网时间", "time-column"], ["发货 / 物流", "shipping-column"]])}</tr>`;
+  }
+
+  function poolRow(offer, now) {
+    const { source, listing, similarity } = offer;
+    return `<tr><td>${originalSkuSummary(offer, true)}</td>
+      <td><div class="item-cell">${thumbnail(listing.image, 50)}<div>
+        <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}
+        ${button("对比图片", "compare-images", source.id)}
+      </div></div></td>
+      <td class="destination-cell">${destinationText(source)}</td>
+      <td>${deadline(source.expiresAt, now)}${sub(`支付 ${stamp(source.paidAt)}`)}${sub(`最晚上网 ${stamp(source.shipBy)}`)}</td>
+      ${actionCell(button("查看详情", "pool-detail", source.id), button("立即抢单", "claim", source.id, "primary"))}</tr>`;
+  }
+
+  function reminderItems(offers) {
+    return offers.map(({ source, original }) => `<li class="reminder-item">
+      ${thumbnail(skus[original.sku].image, 36)}
+      <div><span class="record-name">${products[source.product].name}</span>
+        ${sub(`${skus[original.sku].name} × ${original.quantity} 件 · ${countryText(source.country)}`)}
+      </div>
+      <strong class="reminder-income">${money(source.income, source.currency)}</strong>
+    </li>`).join("");
+  }
+
+  function mineRow(order, selected) {
+    const pending = order.status === "pending";
+    const actions = [];
+    if (pending) actions.push(button("标记发货", "ship", order.id), button("取消订单", "cancel", order.id, "delete"));
+    if (order.status === "shipped" && order.shipping) actions.push(button("修改单号", "tracking", order.id));
+    const productCode = order.listingId ?? products[order.product].id;
+    const image = order.listingId ? skus[order.items[0].sku].image : undefined;
+    return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
+      <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
+      <td>${productCell(order.product, order.items, { productCode, image })}</td><td>${countryText(order.country)}</td>
+      ${amountCell(order.items, order.currency)}<td class="shipping-cell">${statusCell(order, true)}${sub(`最晚上网 ${stamp(order.shipBy)}`)}
+      ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...actions)}</tr>`;
+  }
+
+  function sourceRow(source, mode, now) {
+    const expired = mode === "expired";
+    const lines = sourceLines(source);
+    return `<tr><td><span class="record-name">${originalOrderNumber(source)}</span></td>
+      <td>${source.merchant}${sub(source.owner)}</td>
+      <td>${source.reason}</td><td>${productCell(source.product, lines, { productCode: products[source.product].id })}</td><td>${countryText(source.country)}</td>
+      ${amountCell(lines, source.currency, source.income)}<td>${stamp(source.expiresAt)}${expired ? "" : sub(deadline(source.expiresAt, now))}</td>
+      ${expired ? '<td><span class="badge badge-inactive">待处理</span></td>' : ""}
+      ${actionCell(button("查看详情", "source-detail", source.id))}</tr>`;
+  }
+
+  function claimedRow(order, sources) {
+    return `<tr><td>${productCell(order.product, order.items, { image: order.listingId ? skus[order.items[0].sku].image : undefined })}${sub(countryText(order.country))}</td>
+      <td>${sources.map(originalOrderNumber).join("<br>")}</td>
+      <td>${[...new Set(sources.map(({ merchant }) => merchant))].join("<br>")}</td>
+      <td><span class="record-name">${order.number}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
+      ${amountCell(order.items, order.currency)}<td>${stamp(order.shipBy)}</td><td>${statusCell(order)}</td>
+      ${actionCell(button("查看详情", "claimed-detail", order.id))}</tr>`;
+  }
+
+  function detailsList(entries) {
+    return `<dl class="detail-grid">${entries.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("")}</dl>`;
+  }
+
+  function detailTable(title, labels, rows) {
+    return `<section class="detail-section"><h3>${title}</h3>
+      <div class="table-scroll" role="region" aria-label="${title}" tabindex="0"><table><thead><tr>${columns(labels)}</tr></thead>
+      <tbody>${rows.join("")}</tbody></table></div></section>`;
+  }
+
+  function itemDetails(productId, destination, currency, lines, quantityLabel) {
+    return `<div class="detail-product">${productCell(productId, lines, { image: lines.length === 1 ? skus[lines[0].sku].image : undefined })}${sub(destination)}</div>
+      ${detailTable("SKU 明细", ["SKU / 规格", [quantityLabel, "numeric"], ["收入金额", "numeric"]],
+        lines.map((line) => `<tr><td><div class="item-cell">${thumbnail(skus[line.sku].image)}${skus[line.sku].name}</div></td>
+        ${numeric(`${line.quantity} 件`)}${numeric(money(totals([line]).amount, currency))}</tr>`))}`;
+  }
+
+  function poolDetails(offer) {
+    const { source, listing } = offer;
+    const { coupon, promotion } = source.discounts;
+    return originalSkuSummary(offer) + detailsList([
+      ["原订单号", originalOrderNumber(source)], ["目的地", destinationText(source)], ["本店匹配商品 ID", listing.id],
+      ["支付时间", stamp(source.paidAt)], ["到期时间", stamp(source.expiresAt)], ["最晚上网时间", stamp(source.shipBy)],
+      ["优惠券抵扣", money(coupon, source.currency)], ["活动优惠", money(promotion, source.currency)],
+    ]);
+  }
+
+  function sourceLines(source) {
+    const original = sourceSku(source);
+    return original ? [{ ...original, amount: source.income }] : source.items;
+  }
+
+  function sourceDetails(source, now) {
+    return detailsList([
+      ["原订单号", originalOrderNumber(source)], ["原商家 / 负责人", `${source.merchant} / ${source.owner}`], ["入池原因", source.reason],
+      ["商品 ID", products[source.product].id],
+      ["支付时间", stamp(source.paidAt)], ["入池时间", stamp(source.addedAt)], ["到期时间", stamp(source.expiresAt)],
+      ["最晚上网时间", stamp(source.shipBy)], ["抢单状态", source.claimId ? "已承接" : source.expiresAt <= now ? "已过期 · 模拟退款待处理" : "待抢"],
+    ]) + itemDetails(source.product, countryText(source.country), source.currency, sourceLines(source), "原单数量");
+  }
+
+  function orderDetails(order, sources) {
+    const entries = [["承接订单号", order.number], ["承接商家", shops[order.shop].name],
+      ["接单时间", stamp(order.claimedAt)], ["最晚上网时间", stamp(order.shipBy)], ["履约状态", statusCell(order)]];
+    if (order.listingId) entries.push(["承接商品 ID", order.listingId]);
+    if (order.refund) entries.push(["模拟退款", order.refund]);
+    const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
+      ["数量", "numeric"], ["收入金额", "numeric"]],
+      sources.flatMap((source) => sourceLines(source).map((line) => `<tr><td>${originalOrderNumber(source)}</td><td>${source.merchant}${sub(source.owner)}</td>
+        <td>${skus[line.sku].name}</td>${numeric(`${line.quantity} 件`)}
+        ${numeric(money(totals([line]).amount, source.currency))}</tr>`))) : "";
+    return detailsList(entries) + itemDetails(order.product, countryText(order.country), order.currency, order.items, "承接件数") + allocations;
+  }
+
+  return {
+    statuses, myTabs, opsTabs, money, date,
+    stamp, countryText, countdown, filterForm, filterPool,
+    filterMine, filterSources, filterClaimed, sub, escapeText,
+    thumbnail, destinationText, originalSkuSummary, skuChoices, comparisonDetails,
+    skuImagePreview, tableHead, poolRow, reminderItems, mineRow,
+    sourceRow, claimedRow, detailsList, itemDetails, poolDetails,
+    sourceDetails, orderDetails,
+  };
+})();

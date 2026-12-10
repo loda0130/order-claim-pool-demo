@@ -6,18 +6,17 @@
   <link rel="icon" href="data:,">
   <title>商家抢单池 · 电商管理后台</title>
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./ui/meeting-notes.css">
+  <link rel="stylesheet" href="./ui/prd-dialog.css">
   <link rel="stylesheet" href="./claim.css?v=single-order-7">
-  <!-- Keep the entry and its imports on the same revision when updating the preview. -->
-  <script type="importmap">
-    {
-      "imports": {
-        "./claim-data.js": "./claim-data.js?v=single-order-7",
-        "./claim-model.js": "./claim-model.js?v=single-order-7",
-        "./claim-views.js": "./claim-views.js?v=single-order-7"
-      }
-    }
-  </script>
-  <script type="module" src="./claim-app.js?v=single-order-7"></script>
+  <!-- Load in dependency order so the demo also starts when opened as a local file. -->
+  <script src="./claim-data.js?v=single-order-8" defer></script>
+  <script src="./claim-model.js?v=single-order-8" defer></script>
+  <script src="./claim-views.js?v=single-order-8" defer></script>
+  <script src="./claim-app.js?v=single-order-8" defer></script>
+  <script src="./ui/meeting-notes-file.js" defer></script>
+  <script src="./ui/meeting-notes.js" defer></script>
+  <script src="./ui/prd-dialog.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -26,6 +25,8 @@
       <nav class="top-nav" aria-label="顶部导航">
         <a href="#pool" aria-current="page">抢单工作台</a>
         <a href="./components.html">组件库</a>
+        <span data-prd></span>
+        <span data-meeting-notes></span>
       </nav>
     </div>
   </header>
