@@ -7,7 +7,7 @@
     updateOrders, updateTrackingNumber, upgradeState,
   } = globalThis.ClaimModel;
   const {
-    claimableListingDetails, claimableProductTable, claimableSourceSummary, claimedRow, comparisonDetails, countdown, countryText,
+    appMineCard, appPoolCard, claimableListingDetails, claimableProductTable, claimableSourceSummary, claimedRow, comparisonDetails, countdown, countryText,
     detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
     filterOpsOrder, filterSources, mineRow, myTabs, opsOrderRow, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
     skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
@@ -17,6 +17,7 @@
   const storageKey = `claim-pool-v1:${new URL(".", location.href).pathname}`;
   const reminderKey = `${storageKey}:order-reminders`;
   const demoOpsResponsibleShop = "b";
+  const appViews = { "app-pool": "pool", "app-mine": "mine" };
   const views = {
     pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单，按图片相似度排序。" },
     mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
@@ -26,6 +27,9 @@
   const filters = byId("view-filters");
   const shopSelect = byId("shop-select");
   const tableBody = byId("list-body");
+  const tableRegion = byId("table-region");
+  const appCards = byId("app-card-list");
+  const appFilterToggle = byId("app-filter-toggle");
   const statusTabs = byId("status-tabs");
   const claimDialog = byId("claim-dialog");
   const confirmDialog = byId("confirm-dialog");
@@ -47,6 +51,7 @@
   let state;
   await changeState();
   let view;
+  let appMode = false;
   let shop = readShop();
   let mineTab = "all";
   let opsTab = "pending";
@@ -126,13 +131,22 @@
 
   function renderRoute(focusHeading = false) {
     const route = location.hash.slice(1);
-    view = Object.hasOwn(views, route) ? route : "pool";
+    appMode = Object.hasOwn(appViews, route);
+    view = appMode ? appViews[route] : Object.hasOwn(views, route) ? route : "pool";
+    const activeRoute = appMode ? route : view;
     for (const link of document.querySelectorAll("[data-view]")) {
-      if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+      if (link.dataset.view === activeRoute) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
     const { title, section, description } = views[view];
-    document.title = `${title} · 电商管理后台`;
+    document.title = `${title}${appMode ? " APP" : ""} · 电商管理后台`;
+    document.body.classList.toggle("claim-app-view", appMode);
+    byId("app-navigation").hidden = !appMode;
+    appFilterToggle.hidden = !appMode;
+    appFilterToggle.setAttribute("aria-expanded", "false");
+    filters.hidden = appMode;
+    tableRegion.hidden = appMode;
+    appCards.hidden = !appMode;
     byId("page-title").textContent = title;
     byId("section-name").textContent = section;
     byId("breadcrumb-page").textContent = title;
@@ -154,6 +168,10 @@
   window.addEventListener("hashchange", () => {
     renderRoute(true);
     showOrderReminder();
+  });
+  appFilterToggle.addEventListener("click", () => {
+    filters.hidden = !filters.hidden;
+    appFilterToggle.setAttribute("aria-expanded", String(!filters.hidden));
   });
   document.addEventListener("visibilitychange", () => showOrderReminder());
   shopSelect.addEventListener("change", () => {
@@ -243,9 +261,8 @@
     expirySignature = state.sources.filter((source) => isPending(source, now)).map(({ id }) => id).join(",");
     renderTabs();
 
-    const tableRegion = byId("table-region");
     const active = document.activeElement;
-    const focused = active.closest("#list-head, #list-body") ? active.dataset : null;
+    const focused = active.closest("#list-head, #list-body, #app-card-list") ? active.dataset : null;
     matches = recordsFor(now);
     const pages = Math.max(1, Math.ceil(matches.length / pageSize));
     page = Math.min(page, pages);
@@ -254,6 +271,29 @@
     byId("page-position").textContent = `第 ${page} / ${pages} 页`;
     byId("previous-page").disabled = page === 1;
     byId("next-page").disabled = page === pages;
+    const emptyMessage = Object.values(compiledFilters).some(Boolean) ? "没有符合筛选条件的记录" : `暂无${heading}`;
+    if (appMode) {
+      tableBody.replaceChildren();
+      appCards.innerHTML = rows.map((record) => view === "pool" ? appPoolCard(record, now)
+        : appMineCard(record, selected.has(record.id))).join("") || `<p class="app-list-empty">${emptyMessage}</p>`;
+    } else {
+      appCards.replaceChildren();
+      renderTable(rows, mode, now, emptyMessage);
+    }
+    updateSelection();
+    refreshClaimableStatuses(now);
+    if (focused?.action) {
+      findAction(focused.action, focused.id)?.focus({ preventScroll: true });
+    } else if (focused?.select && focused.select !== "page") {
+      recordList().querySelector(`[data-select="${focused.select}"]`)?.focus({ preventScroll: true });
+    }
+  }
+
+  function recordList() {
+    return appMode ? appCards : tableBody;
+  }
+
+  function renderTable(rows, mode, now, emptyMessage) {
     tableRegion.dataset.mode = mode;
     // Header controls stay mounted across filter and state changes.
     const head = byId("list-head");
@@ -269,15 +309,7 @@
       return sourceRow(record, mode, now, mode === "pending" ? claimableMatches(record) : []);
     });
     const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 9, expired: 9, orders: 8 };
-    const emptyMessage = Object.values(compiledFilters).some(Boolean) ? "没有符合筛选条件的记录" : `暂无${heading}`;
     tableBody.innerHTML = rowMarkup.join("") || `<tr><td class="empty-state" colspan="${columnCount[mode]}">${emptyMessage}</td></tr>`;
-    updateSelection();
-    refreshClaimableStatuses(now);
-    if (focused?.action) {
-      findAction(focused.action, focused.id)?.focus({ preventScroll: true });
-    } else if (focused?.select && focused.select !== "page") {
-      tableBody.querySelector(`[data-select="${focused.select}"]`)?.focus({ preventScroll: true });
-    }
   }
 
   function refreshClock() {
@@ -286,7 +318,7 @@
     const timeFilterChanged = view === "pool" && compiledFilters.remaining
       && recordsFor(now).map(({ source }) => source.id).join(",") !== matches.map(({ source }) => source.id).join(",");
     if (expirySignature !== signature || timeFilterChanged) render(now);
-    for (const timer of tableBody.querySelectorAll("[data-deadline]")) {
+    for (const timer of recordList().querySelectorAll("[data-deadline]")) {
       const at = Number(timer.dataset.deadline);
       timer.textContent = countdown(at, now);
       timer.dataset.urgent = at - now <= HOUR;
@@ -302,12 +334,15 @@
     for (const id of selected) {
       if (!eligible.has(id)) selected.delete(id);
     }
-    const all = byId("list-head").querySelector('[data-select="page"]');
-    const visible = [...tableBody.querySelectorAll("[data-select]")];
-    const checked = visible.filter((checkbox) => checkbox.checked).length;
-    all.disabled = !visible.length;
-    all.checked = visible.length > 0 && checked === visible.length;
-    all.indeterminate = checked > 0 && checked < visible.length;
+    actions.hidden = appMode && !selected.size;
+    if (!appMode) {
+      const all = byId("list-head").querySelector('[data-select="page"]');
+      const visible = [...tableBody.querySelectorAll("[data-select]")];
+      const checked = visible.filter((checkbox) => checkbox.checked).length;
+      all.disabled = !visible.length;
+      all.checked = visible.length > 0 && checked === visible.length;
+      all.indeterminate = checked > 0 && checked < visible.length;
+    }
     if (!actions.childElementCount) {
       actions.innerHTML = `<span id="selection-count" class="muted" role="status"></span>
         <button class="button button-secondary" data-action="batch-ship" type="button">批量发货</button>
@@ -317,7 +352,7 @@
     for (const button of actions.querySelectorAll("button")) button.disabled = !selected.size;
   }
 
-  byId("table-region").addEventListener("change", (event) => {
+  byId("claim-records").addEventListener("change", (event) => {
     const checkbox = event.target;
     if (!checkbox.dataset.select) return;
     const affected = checkbox.dataset.select === "page" ? [...tableBody.querySelectorAll("[data-select]")] : [checkbox];
@@ -418,7 +453,8 @@
     const ids = new Set(reminderIds);
     dialogTriggers.delete(reminderDialog);
     reminderDialog.close();
-    if (location.hash !== "#pool") history.pushState(null, "", "#pool");
+    const poolRoute = appMode ? "#app-pool" : "#pool";
+    if (location.hash !== poolRoute) history.pushState(null, "", poolRoute);
     renderRoute();
     const index = matches.findIndex(({ source }) => ids.has(source.id));
     if (index === -1) {

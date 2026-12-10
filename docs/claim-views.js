@@ -175,14 +175,18 @@ globalThis.ClaimViews = (() => {
       ? `<strong class="quantity-highlight">${original.quantity}</strong>`
       : original.quantity;
     return `<div class="original-sku">
-      ${preview ? `<button type="button" class="sku-image-button" data-action="sku-preview" data-id="${source.id}"
-        data-sku="${original.sku}" data-product="${source.product}" aria-label="放大查看 ${product.name} ${sku.name} 图片">${image}</button>` : image}
+      ${preview ? skuPreviewButton(source, original.sku, image) : image}
       <div>
         <span class="record-name">${product.name}</span>${sub(`${sku.name} × ${count} 件`)}
         ${sub(product.category.join(" › "))}
         <p class="original-income">收入金额 <strong>${money(source.income, source.currency)}</strong></p>
       </div>
     </div>`;
+  }
+
+  function skuPreviewButton(source, sku, image) {
+    return `<button type="button" class="sku-image-button" data-action="sku-preview" data-id="${source.id}"
+      data-sku="${sku}" data-product="${source.product}" aria-label="放大查看 ${products[source.product].name} ${skus[sku].name} 图片">${image}</button>`;
   }
 
   function skuChoices(listing, selected) {
@@ -235,12 +239,19 @@ globalThis.ClaimViews = (() => {
     </figure>`;
   }
 
-  function statusCell(order, linkTracking = false) {
+  function orderStatusBadge(order) {
     const classes = { pending: "badge-pending", shipped: "badge-active", signed: "badge-info", cancelled: "badge-inactive" };
+    return `<span class="badge ${classes[order.status]}">${statuses[order.status]}</span>`;
+  }
+
+  function shippingSummary(order, linkTracking) {
     const number = order.shipping && escapeText(order.shipping.number);
     const tracking = order.shipping && (linkTracking ? button(number, "logistics", order.id) : number);
-    const shipping = tracking ? sub(`${tracking} · ${order.status === "signed" ? "已签收" : "运输中"}`) : sub("—");
-    return `<span class="badge ${classes[order.status]}">${statuses[order.status]}</span>${shipping}`;
+    return tracking ? sub(`${tracking} · ${order.status === "signed" ? "已签收" : "运输中"}`) : sub("—");
+  }
+
+  function statusCell(order, linkTracking = false) {
+    return orderStatusBadge(order) + shippingSummary(order, linkTracking);
   }
 
   function settlementCell(order) {
@@ -301,18 +312,68 @@ globalThis.ClaimViews = (() => {
     </li>`).join("");
   }
 
+  function mineActions(order, actionStyle = "text") {
+    if (order.status === "pending") return [button("标记发货", "ship", order.id, actionStyle), button("取消订单", "cancel", order.id, "delete")];
+    if (order.status === "shipped" && order.shipping) return [button("修改单号", "tracking", order.id, actionStyle)];
+    return [];
+  }
+
   function mineRow(order, selected) {
     const pending = order.status === "pending";
-    const actions = [];
-    if (pending) actions.push(button("标记发货", "ship", order.id), button("取消订单", "cancel", order.id, "delete"));
-    if (order.status === "shipped" && order.shipping) actions.push(button("修改单号", "tracking", order.id));
     const productCode = order.listingId ?? products[order.product].id;
     const image = order.listingId ? skus[order.items[0].sku].image : undefined;
     return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
       <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
       <td>${productCell(order.product, order.items, { productCode, image, listing: merchantListings[order.listingId] })}</td><td>${countryText(order.country)}</td>
       ${amountCell(order.items, order.currency)}<td class="shipping-cell">${statusCell(order, true)}${sub(`最晚上网 ${stamp(order.shipBy)}`)}
-      ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...actions)}</tr>`;
+      ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...mineActions(order))}</tr>`;
+  }
+
+  function appPoolCard({ source, original, listing, similarity }, now) {
+    const product = products[source.product];
+    const sku = skus[original.sku];
+    return `<article class="app-order-card">
+      <header class="app-card-header">
+        <span class="app-destination">${countryText(source.country)}</span>
+        <span class="app-countdown">剩余 ${deadline(source.expiresAt, now)}</span>
+      </header>
+      <div class="app-product">${skuPreviewButton(source, original.sku, thumbnail(sku.image, 68))}
+        <div><h3>${product.name}</h3><span>${sku.name} · <strong>${original.quantity} 件</strong></span>
+        ${sub(product.category.join(" › "))}</div>
+      </div>
+      <div class="app-card-metrics">
+        <div><span class="app-caption">抢单金额</span><strong class="app-price">${money(source.income, source.currency)}</strong></div>
+        <div class="app-match"><span>相似度 <strong>${similarity}%</strong></span>${sub(`商品 ID ${listing.id}`)}${listingPresale(listing)}</div>
+      </div>
+      <footer class="app-card-actions">${button("对比图片", "compare-images", source.id)}${button("查看详情", "pool-detail", source.id)}
+        ${button("立即抢单", "claim", source.id, "primary")}</footer>
+    </article>`;
+  }
+
+  function appMineCard(order, selected) {
+    const product = products[order.product];
+    const listing = merchantListings[order.listingId];
+    const image = listing ? skus[order.items[0].sku].image : product.image;
+    const settlement = settlementCell(order);
+    return `<article class="app-order-card">
+      <header class="app-card-header app-mine-header">
+        <div><strong class="app-order-number">${order.number}</strong>${sub(stamp(order.claimedAt))}</div>${orderStatusBadge(order)}
+      </header>
+      <div class="app-product">${thumbnail(image, 64)}<div><h3>${product.name}</h3>
+        <span>${skuNames(order.items)} · ${countryText(order.country)}</span>
+        ${sub(`商品 ID ${order.listingId ?? product.id}`)}${listingPresale(listing)}</div>
+      </div>
+      <div class="app-card-metrics">
+        <div><span class="app-caption">承接金额</span><strong class="app-price">${money(totals(order.items).amount, order.currency)}</strong></div>
+        ${settlement ? `<div class="app-settlement">${settlement}</div>` : ""}
+      </div>
+      <div class="app-order-shipping">${sub(`最晚上网 ${stamp(order.shipBy)}`)}
+        ${order.shipping ? shippingSummary(order, true) : ""}${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</div>
+      <footer class="app-card-actions">
+        ${order.status === "pending" ? `<label class="app-order-select">${selectionBox(order.id, `选择 ${order.number}`, selected)}选择</label>` : ""}
+        ${button("查看详情", "claimed-detail", order.id)}${mineActions(order, "primary").reverse().join("")}
+      </footer>
+    </article>`;
   }
 
   const claimablePreviewCount = 5;
@@ -500,7 +561,7 @@ globalThis.ClaimViews = (() => {
     stamp, countryText, countdown, filterForm, filterPool,
     filterMine, filterSources, filterClaimed, filterOpsOrder, sub, escapeText, listingPresale,
     thumbnail, destinationText, originalSkuSummary, skuChoices, comparisonDetails,
-    skuImagePreview, tableHead, poolRow, reminderItems, mineRow,
+    skuImagePreview, tableHead, poolRow, reminderItems, mineRow, appPoolCard, appMineCard,
     sourceRow, claimableSourceSummary, claimableProductTable, claimableListingDetails, claimedRow, opsOrderRow, detailsList, itemDetails, poolDetails,
     sourceDetails, orderDetails,
   };

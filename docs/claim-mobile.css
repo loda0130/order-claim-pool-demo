@@ -1,0 +1,150 @@
+html:has(.claim-app-view) { scroll-padding-bottom: 65px; }
+.claim-app-view #workspace {
+  width: min(100%, 456px);
+  margin-inline: auto;
+  padding-bottom: 12px;
+  border: 1px solid #dfe7f3;
+  border-radius: 22px;
+  background: #f3f6fb;
+  box-shadow: 0 10px 30px #213c6510;
+}
+
+.claim-app-view .page-context { display: none; }
+.claim-app-view .claim-page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+  padding: 22px 18px 16px;
+  border-radius: 21px 21px 0 0;
+  background: linear-gradient(130deg, #193f81, #2458a4);
+  color: #fff;
+}
+
+.claim-app-view #page-title { font-size: 24px; letter-spacing: .02em; }
+.claim-app-view #page-description { color: #e3edff; }
+.claim-app-view #page-title:focus-visible { outline-color: #fff; outline-offset: 3px; }
+.claim-app-view .merchant-tools { flex-wrap: nowrap; gap: 7px; }
+.claim-app-view .shop-field { flex: 1; min-width: 0; color: #e3edff; }
+.claim-app-view .merchant-tools :is(button, select) { min-height: 40px; }
+.claim-app-view .merchant-tools button { padding-inline: 8px; white-space: nowrap; }
+.claim-app-view #app-filter-toggle[aria-expanded="true"] { background: var(--color-primary-soft); color: #1769bb; }
+
+.claim-app-view #status-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin: 12px 12px 0;
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.claim-app-view .status-tab { display: grid; min-height: 43px; justify-items: center; gap: 1px; padding: 3px 1px; }
+.claim-app-view .status-tab[aria-pressed="true"] { border-color: transparent; background: var(--color-primary-soft); }
+.claim-app-view .tab-count { margin: 0; font-size: var(--font-small); }
+.claim-app-view #view-filters { margin: 12px 12px 0; border-radius: 12px; }
+.claim-app-view .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; }
+.claim-app-view .filter-actions { padding: 0 12px 12px; }
+.claim-app-view .filter-grid input, .claim-app-view .filter-grid select { min-height: 40px; }
+
+.claim-app-view #claim-records { background: transparent; border: 0; }
+.claim-app-view #claim-records .panel-header { padding: 12px 14px 8px; }
+.claim-app-view #claim-records .section-title h2 { font-size: 15px; }
+.claim-app-view #claim-records .count { background: #e6edf9; color: #4a6080; }
+.claim-app-view #claim-records .panel-footer { padding: 6px 12px 14px; }
+.claim-app-view .panel-footer .feedback:empty { display: none; }
+.claim-app-view .panel-footer .feedback:not(:empty) { flex-basis: 100%; }
+.claim-app-view .pagination { margin-inline: auto; }
+.claim-app-view .pagination button { min-height: 36px; }
+.claim-app-view #demo-controls { margin: 12px 12px 0; border-radius: 12px; }
+
+.app-card-list { display: grid; gap: 10px; padding: 0 12px 8px; }
+.app-order-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e0e8f4;
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 6px #213c6508;
+}
+
+.app-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.app-destination {
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: #1769bb;
+  font-size: var(--font-table);
+  font-weight: var(--weight-emphasis);
+}
+
+.app-countdown { color: #546683; font-size: var(--font-table); font-variant-numeric: tabular-nums; }
+.app-countdown .time-left { font-weight: var(--weight-emphasis); }
+.app-mine-header > div { min-width: 0; }
+.app-order-number { display: block; font-size: var(--font-table); overflow-wrap: anywhere; }
+.app-product { display: flex; align-items: center; gap: 11px; margin-block: 12px; }
+.app-product > div { min-width: 0; overflow-wrap: anywhere; }
+.app-product > img, .app-product .sku-image-button { flex-shrink: 0; }
+.app-product .thumbnail { border-radius: 10px; }
+.app-product h3 { margin: 0 0 2px; font-size: 15px; }
+.app-product span { color: #546683; }
+
+.app-card-metrics {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f4f7fc;
+}
+
+.app-caption { display: block; color: #546683; font-size: var(--font-table); }
+.app-price { display: block; color: #173a78; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.app-match, .app-settlement { text-align: end; }
+.app-match strong { color: #1769bb; }
+.app-order-shipping { padding-top: 6px; }
+.app-order-shipping .button-text { min-height: 33px; white-space: normal; overflow-wrap: anywhere; }
+.app-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-top: 8px; }
+.app-card-actions .button { min-height: 40px; }
+.app-card-actions .button-primary { padding-inline: 13px; border-radius: 8px; }
+.app-order-select { display: inline-flex; align-items: center; gap: 5px; margin-inline-end: auto; min-height: 40px; cursor: pointer; }
+.app-order-select input { margin: 0; accent-color: var(--color-primary); }
+.app-list-empty { padding: 36px 12px; border: 1px solid var(--color-line); border-radius: 14px; background: var(--color-surface); color: var(--color-muted); text-align: center; }
+
+.app-navigation {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 12px max(4px, env(safe-area-inset-bottom));
+  border-block: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+
+.app-navigation a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 49px;
+  border-radius: 9px;
+  color: #546683;
+  text-decoration: none;
+  font-size: var(--font-table);
+}
+
+.app-navigation a[aria-current="page"] { background: var(--color-primary-soft); color: #1769bb; font-weight: var(--weight-emphasis); }
+.app-nav-icon { position: relative; display: block; width: 16px; height: 15px; border: 1.5px solid currentColor; border-radius: 3px; }
+.app-nav-icon::after { position: absolute; inset: 4px 3px auto; height: 4px; border-block: 1px solid; content: ""; }
+.app-nav-pool { border-width: 3px 1.5px 1.5px; }
+.app-nav-orders { width: 13px; }
+
+@media (max-width: 600px) {
+  .claim-app-view #workspace { border-radius: 16px; }
+  .claim-app-view .claim-page-heading { padding: 18px 12px 14px; border-radius: 15px 15px 0 0; }
+}

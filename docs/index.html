@@ -9,11 +9,12 @@
   <link rel="stylesheet" href="./ui/meeting-notes.css">
   <link rel="stylesheet" href="./ui/prd-dialog.css">
   <link rel="stylesheet" href="./claim.css?v=ops-claimable-detail-1">
+  <link rel="stylesheet" href="./claim-mobile.css?v=merchant-app-1">
   <!-- Load in dependency order so the demo also starts when opened as a local file. -->
   <script src="./claim-data.js?v=ops-claimable-detail-1" defer></script>
   <script src="./claim-model.js?v=ops-claimable-detail-1" defer></script>
-  <script src="./claim-views.js?v=ops-claimable-detail-2" defer></script>
-  <script src="./claim-app.js?v=ops-claimable-detail-1" defer></script>
+  <script src="./claim-views.js?v=merchant-app-1" defer></script>
+  <script src="./claim-app.js?v=merchant-app-1" defer></script>
   <script src="./ui/meeting-notes-file.js" defer></script>
   <script src="./ui/meeting-notes.js" defer></script>
   <script src="./ui/prd-dialog.js" defer></script>
@@ -38,6 +39,8 @@
         <a href="#mine" data-view="mine">我的抢单</a>
         <a href="#ops" data-view="ops">运营抢单池</a>
         <a href="#orders" data-view="orders">运营订单列表</a>
+        <a href="#app-pool" data-view="app-pool">商家抢单池 APP</a>
+        <a href="#app-mine" data-view="app-mine">我的抢单 APP</a>
       </nav>
     </aside>
     <main id="workspace" tabindex="-1">
@@ -56,6 +59,7 @@
             <select id="shop-select"></select>
           </label>
           <button id="simulate-push" class="button button-secondary" type="button" data-action="simulate-push">模拟 Push</button>
+          <button id="app-filter-toggle" class="button button-secondary" type="button" aria-controls="view-filters" aria-expanded="false" hidden>筛选</button>
         </div>
       </div>
 
@@ -77,6 +81,7 @@
             <tbody id="list-body"></tbody>
           </table>
         </div>
+        <div id="app-card-list" class="app-card-list" hidden></div>
         <div class="panel-footer">
           <p id="view-feedback" class="feedback" role="status"></p>
           <nav class="pagination" aria-label="订单分页">
@@ -86,6 +91,11 @@
           </nav>
         </div>
       </section>
+
+      <nav id="app-navigation" class="app-navigation" aria-label="APP 页面" hidden>
+        <a href="#app-pool" data-view="app-pool"><span class="app-nav-icon app-nav-pool" aria-hidden="true"></span>商家抢单池</a>
+        <a href="#app-mine" data-view="app-mine"><span class="app-nav-icon app-nav-orders" aria-hidden="true"></span>我的抢单</a>
+      </nav>
 
       <details id="demo-controls" class="demo-controls panel">
         <summary>演示工具</summary>
