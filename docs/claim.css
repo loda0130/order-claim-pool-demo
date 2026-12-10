@@ -9,10 +9,26 @@
 .claim-page-heading { align-items: flex-end; }
 .claim-page-heading h1 { margin-bottom: 3px; }
 .merchant-tools { align-items: flex-end; }
+#receive-push[aria-pressed="true"] { border-color: var(--color-primary); background: var(--color-primary-soft); color: #1769bb; }
+.push-notice {
+  position: fixed;
+  z-index: 20;
+  top: 60px;
+  inset-inline-end: 16px;
+  display: grid;
+  gap: 4px;
+  width: min(280px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--color-line);
+  border-inline-start: 3px solid var(--color-primary);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: 0 4px 14px #0002;
+  pointer-events: none;
+}
+.push-notice span { color: var(--color-muted); }
 .muted { color: var(--color-muted); }
 .shop-field { min-width: 220px; }
-.filter-checkbox { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.filter-checkbox input { margin: 0; accent-color: var(--color-primary); }
 
 .status-tabs {
   display: flex;
@@ -31,6 +47,7 @@
 .tab-count { margin-inline-start: 3px; color: inherit; font-variant-numeric: tabular-nums; }
 
 .claim-table table { min-width: 920px; }
+.claim-table[data-mode="pool"] table { min-width: 1060px; }
 .claim-table[data-mode="mine"] table { min-width: 1080px; }
 .claim-table[data-mode="claimed"] table { min-width: 1150px; }
 .claim-table[data-mode="pending"] table { min-width: 1170px; }
@@ -90,9 +107,29 @@
 .presale-period time { display: block; }
 .presale-period time:last-child { display: inline-block; }
 .claim-table .product-column { width: 25%; }
-.claim-table[data-mode="pool"] .product-column { width: 34%; }
-.claim-table[data-mode="pool"] .similar-column { width: 20%; }
-.claim-table .destination-column { width: 21%; }
+.claim-table[data-mode="pool"] .product-column { width: 27%; }
+.claim-table[data-mode="pool"] .similar-column { width: 17%; }
+.claim-table .match-price-column { width: 164px; }
+.claim-table .destination-column { width: 15%; }
+.claim-table[data-mode="pool"] .time-column { width: 138px; }
+.match-price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.match-price dt { color: var(--color-muted); }
+.match-price dd { margin: 0; text-align: end; white-space: nowrap; }
+.match-price dd:first-of-type, .match-price dd:nth-of-type(4) { font-weight: var(--weight-emphasis); }
+.match-price .match-profit {
+  padding-top: 4px;
+  border-top: 1px solid var(--color-line);
+  color: var(--color-text);
+  font-weight: var(--weight-emphasis);
+}
+.match-price [data-profit-loss="1"] { color: var(--color-success); }
+.match-price [data-profit-loss="-1"] { color: var(--color-danger); }
 .claim-table[data-mode="claimed"] .product-column { width: 21%; }
 .claim-table[data-mode="expired"] .product-column { width: 22%; }
 .claim-table:is([data-mode="pending"], [data-mode="expired"]) th.numeric { width: 114px; }
@@ -124,6 +161,11 @@
 .claim-table td { padding-block: 9px; }
 .claim-table [data-deadline] { display: inline-block; font-weight: var(--weight-emphasis); }
 .time-left[data-urgent="true"] { color: var(--color-warning); }
+.fulfillment-deadline { display: block; margin-top: 4px; color: var(--color-muted); font-size: var(--font-small); line-height: 1.5; }
+.claimed-sku-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.claimed-sku-pair figure { margin: 4px 0 0; }
+.claimed-sku-pair .thumbnail { max-width: 100%; }
+.claimed-sku-pair figcaption { margin-top: 3px; color: var(--color-muted); font-size: var(--font-small); }
 .grouped-head th[colspan] { text-align: center; border-inline-start: 1px solid var(--color-line); }
 .table-scroll .grouped-head th[rowspan] { vertical-align: middle; }
 .table-scroll .grouped-head th, .grouped-head + tr th { padding-block: 7px; }
@@ -218,6 +260,13 @@
   background: var(--color-soft);
 }
 .claim-original h3, .comparison-grid h3, .comparison-grid h4 { margin: 0 0 8px; font-size: 13px; }
+.size-chart { margin: 12px 0; padding: 8px; border: 1px solid var(--color-line); border-radius: var(--radius-panel); background: var(--color-soft); }
+.size-chart figcaption { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.size-chart figcaption span { color: var(--color-muted); font-size: var(--font-small); }
+.size-chart table { width: 100%; border-collapse: collapse; font-size: var(--font-table); }
+.size-chart :is(th, td) { padding: 4px; border-top: 1px solid var(--color-line); text-align: start; }
+.size-chart td { font-variant-numeric: tabular-nums; }
+.size-chart-sku { display: flex; gap: 4px; align-items: center; font-weight: normal; }
 .claim-original .detail-grid { display: block; margin-top: 8px; }
 .claim-original .detail-grid dt, .claim-original .detail-grid dd { display: inline; }
 .claim-original .detail-grid dd { margin-inline-start: 6px; }

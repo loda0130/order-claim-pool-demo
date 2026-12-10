@@ -8,13 +8,13 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./ui/meeting-notes.css">
   <link rel="stylesheet" href="./ui/prd-dialog.css">
-  <link rel="stylesheet" href="./claim.css?v=ops-claimable-detail-1">
+  <link rel="stylesheet" href="./claim.css?v=review-1">
   <link rel="stylesheet" href="./claim-mobile.css?v=merchant-app-1">
   <!-- Load in dependency order so the demo also starts when opened as a local file. -->
-  <script src="./claim-data.js?v=ops-claimable-detail-1" defer></script>
+  <script src="./claim-data.js?v=review-1" defer></script>
   <script src="./claim-model.js?v=ops-claimable-detail-1" defer></script>
-  <script src="./claim-views.js?v=merchant-app-1" defer></script>
-  <script src="./claim-app.js?v=merchant-app-1" defer></script>
+  <script src="./claim-views.js?v=review-1" defer></script>
+  <script src="./claim-app.js?v=review-1" defer></script>
   <script src="./ui/meeting-notes-file.js" defer></script>
   <script src="./ui/meeting-notes.js" defer></script>
   <script src="./ui/prd-dialog.js" defer></script>
@@ -58,7 +58,8 @@
           <label id="shop-field" class="field shop-field">当前店铺
             <select id="shop-select"></select>
           </label>
-          <button id="simulate-push" class="button button-secondary" type="button" data-action="simulate-push">模拟 Push</button>
+          <button id="receive-push" class="button button-secondary" type="button" data-action="receive-push" aria-pressed="false">接收推送</button>
+          <button id="simulate-push" class="button button-secondary" type="button" data-action="simulate-push" title="模拟新可抢订单推送">模拟 Push</button>
           <button id="app-filter-toggle" class="button button-secondary" type="button" aria-controls="view-filters" aria-expanded="false" hidden>筛选</button>
         </div>
       </div>
@@ -103,6 +104,7 @@
           <p>订单、物流和退款均为虚构。演示数据保存在当前浏览器。</p>
           <p id="demo-clock" class="muted"></p>
           <div class="actions">
+            <button id="simulate-new-order" class="button button-secondary" type="button" data-action="simulate-new-order" hidden>模拟新订单推送</button>
             <button class="button button-secondary" type="button" data-action="advance" data-hours="1">时间推进 1 小时</button>
             <button class="button button-secondary" type="button" data-action="advance" data-hours="24">时间推进 24 小时</button>
             <button class="button button-secondary" type="button" data-action="reset-demo">重置演示数据</button>
@@ -111,6 +113,11 @@
       </details>
       <noscript><p>请启用 JavaScript 以操作抢单 Demo。</p></noscript>
     </main>
+  </div>
+
+  <div id="push-notice" class="push-notice" role="status" aria-atomic="true" hidden>
+    <strong id="push-notice-title"></strong>
+    <span id="push-notice-message"></span>
   </div>
 
   <dialog id="order-reminder" class="order-reminder" aria-labelledby="order-reminder-heading" aria-describedby="order-reminder-summary">

@@ -83,6 +83,18 @@ globalThis.ClaimData = (() => {
     ["83220008", "c", "cup", "cup-blue", ["white", "blue"], 1029],
   ];
 
+  // Illustrative dimensions in centimetres.
+  const sizeCharts = {
+    cup: { measures: ["杯身直径", "高度"], sizes: { white: [7.2, 19], blue: [7.8, 24], sage: [7.2, 19] } },
+    box: { measures: ["长度", "高度"], sizes: { ivory: [18, 11], blush: [18, 11] } },
+    glass: { measures: ["杯口直径", "高度"], sizes: { clear: [7, 10], frosted: [7, 10] } },
+    bowl: { measures: ["碗口直径", "高度"], sizes: { ceramic: [15, 6], greenBowl: [15, 6] } },
+    tray: { measures: ["长度", "宽度"], sizes: { bamboo: [28, 19] } },
+    jar: { measures: ["罐身直径", "高度"], sizes: { jar: [8, 13] } },
+    towel: { measures: ["长度", "宽度"], sizes: { cotton: [30, 30] } },
+    rope: { measures: ["绳长", "手柄长度"], sizes: { rope: [280, 14], violetRope: [280, 14] } },
+  };
+
   const demoShippingByShop = {
     b: { DE: 199, FR: 249, ES: 299, IT: 279 },
     c: { DE: 229, FR: 269, ES: 319, IT: 299 },
@@ -221,7 +233,7 @@ globalThis.ClaimData = (() => {
 
   return {
     HOUR, shops, countries, originalOrderNumber, newClaimOrderNumber,
-    products, skus, merchantListings, withSourceDetails, withDemoListingMatches, randomizeDemoQuantity,
+    products, skus, merchantListings, sizeCharts, withSourceDetails, withDemoListingMatches, randomizeDemoQuantity,
     sampleSources, additionalCountrySources,
   };
 })();
