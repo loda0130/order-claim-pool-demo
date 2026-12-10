@@ -2,7 +2,8 @@
   "use strict";
 
   const loopback = location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(location.hostname);
-  if (!loopback && location.protocol !== "file:") return;
+  const publicDocs = !loopback && ["http:", "https:"].includes(location.protocol) && globalThis.PublicProjectDocuments;
+  if (!loopback && !publicDocs && location.protocol !== "file:") return;
 
   const slots = document.querySelectorAll("[data-prd]");
   if (!slots.length) return;
@@ -19,6 +20,11 @@
   let revision;
   let busy = false;
   let warningAttached = false;
+  const contextPane = loopback
+    ? `<p class="prd-hint" id="prd-context-hint">用 Markdown 记录，可直接粘贴图片。关闭时保存。</p>
+       <textarea class="prd-editor" rows="6" aria-labelledby="prd-context-title" aria-describedby="prd-context-hint" placeholder="填写需求背景、依赖和特别要注意的点" spellcheck="false"></textarea>`
+    : `<p class="prd-hint" id="prd-context-hint">只读 · 内容来自公开仓库已推送的版本。</p>
+       <pre class="prd-document prd-context-view" tabindex="0" aria-labelledby="prd-context-title" aria-describedby="prd-context-hint"></pre>`;
 
   const dialog = document.createElement("dialog");
   dialog.className = "prd-dialog";
@@ -31,14 +37,13 @@
     <div class="prd-scroll" hidden>
       <section class="prd-section" aria-labelledby="prd-context-title">
         <h3 id="prd-context-title">需求背景与注意事项</h3>
-        <p class="prd-hint" id="prd-context-hint">用 Markdown 记录，可直接粘贴图片。关闭时保存。</p>
-        <textarea class="prd-editor" rows="6" aria-labelledby="prd-context-title" aria-describedby="prd-context-hint" placeholder="填写需求背景、依赖和特别要注意的点" spellcheck="false"></textarea>
+        ${contextPane}
         <ul class="prd-images" aria-label="文中的图片" hidden></ul>
       </section>
       <section class="prd-section" aria-labelledby="prd-document-title">
         <h3 id="prd-document-title">AI 整理的需求文档</h3>
-        <p class="prd-hint">首次业务实现验收后生成初版。阶段更新时可在 Codex 中发送「更新说明PRD」。</p>
-        <pre class="prd-document" tabindex="0" aria-labelledby="prd-document-title"></pre>
+        ${loopback ? '<p class="prd-hint">首次业务实现验收后生成初版。阶段更新时可在 Codex 中发送「更新说明PRD」。</p>' : ""}
+        <pre id="prd-document" class="prd-document" tabindex="0" aria-labelledby="prd-document-title"></pre>
       </section>
     </div>
     <footer hidden><p class="prd-message" role="status" aria-live="polite"></p></footer>
@@ -47,8 +52,9 @@
 
   const content = dialog.querySelector(".prd-scroll");
   const editor = dialog.querySelector(".prd-editor");
+  const contextView = dialog.querySelector(".prd-context-view");
   const gallery = dialog.querySelector(".prd-images");
-  const specification = dialog.querySelector(".prd-document");
+  const specification = dialog.querySelector("#prd-document");
   const message = dialog.querySelector(".prd-message");
 
   for (const slot of slots) {
@@ -61,7 +67,7 @@
     button.addEventListener("click", () => {
       content.hidden = true;
       dialog.showModal();
-      if (loopback) void load();
+      if (loopback || publicDocs) void load();
       else report(startMessage, "error");
     });
   }
@@ -75,7 +81,8 @@
   function imageReferences() {
     const references = new Map();
     const pattern = /!\[((?:[^\]\\\n]|\\.)*)\]\(references\/prd-images\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:png|jpg|webp))\)/g;
-    for (const [, alt, name] of editor.value.matchAll(pattern)) {
+    const markdown = editor ? editor.value : contextView.textContent;
+    for (const [, alt, name] of markdown.matchAll(pattern)) {
       if (!references.has(name)) references.set(name, alt.replace(/\\([\\[\]])/g, "$1") || "截图");
     }
     return references;
@@ -89,7 +96,8 @@
 
     gallery.replaceChildren(...references.map(([name, alt]) => {
       const image = document.createElement("img");
-      image.src = pending.get(name)?.url ?? new URL(name, imagesEndpoint).href;
+      image.src = pending.get(name)?.url ?? (publicDocs ? publicDocs.imageUrl(name) : new URL(name, imagesEndpoint));
+      if (publicDocs) image.referrerPolicy = "no-referrer";
       image.alt = alt;
       image.loading = "lazy";
       const item = document.createElement("li");
@@ -105,6 +113,7 @@
   }
 
   function syncDirty() {
+    if (!editor) return;
     const dirty = editor.value !== baseline;
     if (dirty && !warningAttached) window.addEventListener("beforeunload", warnBeforeUnload);
     if (!dirty && warningAttached) window.removeEventListener("beforeunload", warnBeforeUnload);
@@ -113,7 +122,7 @@
 
   function setBusy(value) {
     busy = value;
-    editor.readOnly = value;
+    if (editor) editor.readOnly = value;
     if (value) dialog.setAttribute("aria-busy", "true");
     else dialog.removeAttribute("aria-busy");
   }
@@ -132,9 +141,13 @@
     setBusy(true);
     report("正在读取项目 PRD…");
     try {
-      const documents = await request();
-      editor.value = documents.context;
-      baseline = editor.value;
+      const documents = publicDocs ? await readPublicPrd() : await request();
+      if (editor) {
+        editor.value = documents.context;
+        baseline = editor.value;
+      } else {
+        contextView.textContent = documents.context;
+      }
       revision = documents.revision;
       const prd = documents.prd.replace(/^<!-- pm-prd-summary: (?:pending|ready) -->[ \t]*(?:\r?\n){0,2}/m, "");
       specification.textContent = prd.trim() ? prd : "暂无 AI 整理的需求文档。";
@@ -142,14 +155,22 @@
       content.hidden = false;
       renderImages();
       report("");
-      editor.focus();
-      editor.setSelectionRange(0, 0);
-      editor.scrollTop = 0;
+      if (editor) {
+        editor.focus();
+        editor.setSelectionRange(0, 0);
+        editor.scrollTop = 0;
+      }
     } catch (error) {
-      report(`读取失败。${error instanceof TypeError ? startMessage : error.message}`, "error");
+      report(`读取失败。${publicDocs ? "暂时无法读取公开仓库的说明PRD，请稍后重试。" :
+        error instanceof TypeError ? startMessage : error.message}`, "error");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function readPublicPrd() {
+    const [context, prd] = await Promise.all([publicDocs.read("PRD_CONTEXT.md"), publicDocs.read("PRD.md")]);
+    return { context, prd };
   }
 
   function setDraft() {
@@ -211,6 +232,10 @@
 
   async function saveAndClose() {
     if (busy) return;
+    if (!editor) {
+      close();
+      return;
+    }
     const context = editor.value;
     if (context === baseline) {
       close();
@@ -236,8 +261,8 @@
     }
   }
 
-  editor.addEventListener("input", setDraft);
-  editor.addEventListener("paste", pasteImages);
+  editor?.addEventListener("input", setDraft);
+  editor?.addEventListener("paste", pasteImages);
   dialog.querySelector('[data-prd-action="close"]').addEventListener("click", () => void saveAndClose());
   dialog.addEventListener("cancel", (event) => {
     event.preventDefault();

@@ -6,18 +6,19 @@
   <link rel="icon" href="data:,">
   <title>商家抢单池 · 电商管理后台</title>
   <link rel="stylesheet" href="./styles.css">
-  <link rel="stylesheet" href="./ui/meeting-notes.css">
+  <link rel="stylesheet" href="./ui/meeting-notes.css?v=public-docs-1">
   <link rel="stylesheet" href="./ui/prd-dialog.css">
-  <link rel="stylesheet" href="./claim.css?v=review-1">
-  <link rel="stylesheet" href="./claim-mobile.css?v=merchant-app-1">
+  <link rel="stylesheet" href="./claim.css?v=review-2">
+  <link rel="stylesheet" href="./claim-mobile.css?v=review-2">
   <!-- Load in dependency order so the demo also starts when opened as a local file. -->
-  <script src="./claim-data.js?v=review-1" defer></script>
-  <script src="./claim-model.js?v=ops-claimable-detail-1" defer></script>
-  <script src="./claim-views.js?v=review-1" defer></script>
-  <script src="./claim-app.js?v=review-1" defer></script>
+  <script src="./claim-data.js?v=review-2" defer></script>
+  <script src="./claim-model.js?v=review-2" defer></script>
+  <script src="./claim-views.js?v=review-2" defer></script>
+  <script src="./claim-app.js?v=review-2" defer></script>
   <script src="./ui/meeting-notes-file.js" defer></script>
-  <script src="./ui/meeting-notes.js" defer></script>
-  <script src="./ui/prd-dialog.js" defer></script>
+  <script src="./ui/public-project-documents.js" defer></script>
+  <script src="./ui/meeting-notes.js?v=public-docs-1" defer></script>
+  <script src="./ui/prd-dialog.js?v=public-docs-1" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -147,6 +148,7 @@
           <legend>选择本店履约 SKU</legend>
           <p id="claim-listing" class="muted"></p>
           <div id="sku-rows" class="sku-choices"></div>
+          <p class="sku-stock-hint">在架 SKU 库存不足时仍可接单，请确认能按时履约。</p>
         </fieldset>
         <label class="field claim-phrase">请输入「确认接单」
           <input id="claim-phrase" name="confirmation" type="text" autocomplete="off" maxlength="20">

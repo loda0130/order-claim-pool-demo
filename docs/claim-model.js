@@ -10,6 +10,7 @@ globalThis.ClaimModel = (() => {
   const nowFor = (state) => Date.now() + state.offset;
   const isPending = (source, now) => !source.claimId && source.expiresAt > now;
   const isListingActive = (state, id) => state.listingStatuses?.[id] !== "inactive";
+  const isSkuActive = (listing, sku) => listing.skuAvailability[sku]?.active === true;
   const totals = (lines) => lines.reduce((sum, line) => ({
     quantity: sum.quantity + line.quantity,
     amount: sum.amount + (line.amount ?? line.price * line.quantity),
@@ -40,7 +41,10 @@ globalThis.ClaimModel = (() => {
   }
 
   function offerFor(state, source, shop) {
-    const match = claimableMatches(source).find(([id]) => merchantListings[id].shop === shop && isListingActive(state, id));
+    const match = claimableMatches(source).find(([id]) => {
+      const listing = merchantListings[id];
+      return listing.shop === shop && isListingActive(state, id) && listing.skus.some((sku) => isSkuActive(listing, sku));
+    });
     if (!match) return;
     const original = sourceSku(source);
     const [listingId, similarity] = match;
@@ -147,6 +151,7 @@ globalThis.ClaimModel = (() => {
     if (!offer) return fail("本店当前没有匹配这笔订单的同款商品。", "unavailable");
     if (offer.version !== version) return fail("订单信息已变化。请核对最新信息后重新确认。", "changed", offer);
     if (!offer.listing.skus.includes(sku)) return fail("请选择一个用于履约的 SKU。", "sku");
+    if (!isSkuActive(offer.listing, sku)) return fail("该 SKU 已下架，请选择其他在架 SKU。", "sku");
     if (confirmation !== "确认接单") return fail("请输入「确认接单」后提交。", "confirmation");
 
     return addClaim(state, offer, sku, id, now);
@@ -158,7 +163,8 @@ globalThis.ClaimModel = (() => {
       ? Object.keys(shops).filter((key) => key !== shop).map((key) => offerFor(state, source, key)).find(Boolean)
       : null;
     if (!other) return { state, error: "当前没有其他匹配商家可承接这笔订单。" };
-    const sku = other.listing.skus.includes(other.original.sku) ? other.original.sku : other.listing.skus[0];
+    const sku = isSkuActive(other.listing, other.original.sku) ? other.original.sku
+      : other.listing.skus.find((id) => isSkuActive(other.listing, id));
     return addClaim(state, other, sku, id, now);
   }
 
@@ -209,7 +215,7 @@ globalThis.ClaimModel = (() => {
   }
 
   return {
-    nowFor, isPending, isListingActive, totals, sourceSku, enterPool,
+    nowFor, isPending, isListingActive, isSkuActive, totals, sourceSku, enterPool,
     poolOrders, claimableMatches, simulateOrderPush, initialState, upgradeState, submitClaim,
     simulateCompetingClaim, settlementFor, updateTrackingNumber, updateOrders,
   };

@@ -102,10 +102,20 @@ globalThis.ClaimData = (() => {
   };
   const demoPresale = { startsAt: "2026-12-01T09:00:00+08:00", endsAt: "2026-12-20T18:00:00+08:00" };
   const presaleByListing = { "83210001": demoPresale, "83210002": demoPresale };
+  const demoStock = {
+    "83210001": { white: 0, blue: 1, sage: 8 }, "83220001": { white: 6, blue: 3 },
+    "83210002": { ivory: 1, blush: 4 }, "83220002": { ivory: 5, blush: 2 },
+    "83210003": { clear: 4, frosted: 2 }, "83210004": { ceramic: 5, greenBowl: 1 },
+    "83210005": { bamboo: 3 }, "83210006": { jar: 4 }, "83230008": { rope: 6, violetRope: 2 },
+    "83210007": { white: 2, sage: 4 }, "83210008": { white: 5, blue: 3 },
+    "83220007": { white: 8 }, "83220008": { white: 3, blue: 2 },
+  };
+  const demoOffShelfSku = { "83210002": "blush" };
   const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options, salePrice]) => [
     id, {
       id, shop, product, image, skus: options, detail: `detail-${product}`, presale: presaleByListing[id],
       salePrice, currency: "EUR", shippingFees: demoShippingByShop[shop],
+      skuAvailability: Object.fromEntries(options.map((sku) => [sku, { stock: demoStock[id]?.[sku], active: demoOffShelfSku[id] !== sku }])),
     },
   ]));
 

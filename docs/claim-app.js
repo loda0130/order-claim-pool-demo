@@ -633,7 +633,7 @@
     byId("claim-product").innerHTML = originalSkuSummary(offer)
       + fulfillmentDeadline(source.shipBy, nowFor(state));
     byId("claim-listing").textContent = `${products[listing.product].name} · 商品 ID ${listing.id}`;
-    skuRows.innerHTML = skuChoices(listing, sku);
+    skuRows.innerHTML = skuChoices(listing, sku, offer.original.quantity);
   }
 
   function openClaim(offer, trigger) {
@@ -647,7 +647,7 @@
     displayClaim(offer);
     showDialog(claimDialog, trigger);
     claimDialog.querySelector(".dialog-content").scrollTop = 0;
-    skuRows.querySelector("input")?.focus({ preventScroll: true });
+    skuRows.querySelector("input:enabled")?.focus({ preventScroll: true });
   }
 
   claimForm.addEventListener("input", () => {
@@ -676,7 +676,7 @@
         byId("claim-options").disabled = true;
         claimForm.querySelector('[data-action="close-dialog"]').focus();
       } else if (outcome.code === "sku") {
-        skuRows.querySelector("input")?.focus();
+        skuRows.querySelector("input:enabled")?.focus();
       } else {
         if (outcome.offer) {
           currentForm.version = outcome.offer.version;

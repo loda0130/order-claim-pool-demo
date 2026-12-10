@@ -103,6 +103,9 @@ html:has(.claim-app-view) { scroll-padding-bottom: 65px; }
 
 .app-caption { display: block; color: #546683; font-size: var(--font-table); }
 .app-price { display: block; color: #173a78; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.app-card-metrics .order-amount { flex: 1; min-width: 0; margin-top: 0; }
+.app-card-metrics .order-amount summary { gap: 1px 5px; font-size: var(--font-table); }
+.app-card-metrics .order-amount-value { flex-basis: 100%; color: #173a78; font-size: 20px; line-height: 1.3; }
 .app-match, .app-settlement { text-align: end; }
 .app-match strong { color: #1769bb; }
 .app-order-shipping { padding-top: 6px; }

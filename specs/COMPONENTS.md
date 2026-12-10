@@ -18,7 +18,8 @@
 | 成功、失败及警告提示 | 清楚说明操作结果或可采取的后续操作。常规状态用 `role="status"`，需要及时读出的表单错误用 `role="alert"`。 |
 | 空数据及加载状态 | 区分无记录、无匹配和正在加载。异步处理中防止重复触发，并在结束时解除忙碌状态。 |
 | 本地会议纪要 | 页面通过 `[data-meeting-notes]` 插入入口。Codex 修改事项和无状态的业务备忘各自逐行编辑，编号和时间收进详情。使用 `serve.mjs` 固定读取和写入项目的 `specs/MEETING_NOTES.md`。接入详见 [迁移指南](MEETING_NOTES_MIGRATION.md)。 |
-| 说明PRD | 在纪要入口前用 `[data-prd]` 插入按钮，并载入 `docs/ui/prd-dialog.css` 和 `docs/ui/prd-dialog.js`。通过 `serve.mjs` 打开时，上方编辑 `specs/PRD_CONTEXT.md`，支持粘贴本地截图，下方只读显示 `specs/PRD.md`。两份 Markdown 分别随 Git 同步。 |
+| 说明PRD | 在纪要入口前用 `[data-prd]` 插入按钮，并载入 `docs/ui/prd-dialog.css` 和 `docs/ui/prd-dialog.js`。通过 `serve.mjs` 打开时，上方编辑 `specs/PRD_CONTEXT.md`，支持粘贴本地截图，下方只读显示 `specs/PRD.md`。 |
+| 外部文档只读 | 工作台和组件库先加载 `docs/ui/public-project-documents.js`。外部页面打开说明PRD或会议纪要时，从项目公开仓库的 `main` 分支读取已推送的 Markdown，复用原弹窗展示文字、PRD 截图或纪要详情。 |
 | 追加修改 | 会议纪要行内文字操作。处理中或已完成时正文只读，点「追加修改」复制成独立待办并聚焦输入框。详情显示 `parentId`，服务合并时按磁盘最新状态保护原正文。 |
 
 组合及批量输入、复杂表头、冻结列、列设置、标签浮层、多级选择、图表和通用交互拆分属于后续复杂组件迁移。

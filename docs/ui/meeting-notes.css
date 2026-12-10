@@ -102,6 +102,8 @@ dialog.mn-dialog[open] {
 }
 
 .mn-group + .mn-group { margin-top: 8px; }
+.mn-dialog :is(.mn-view-note, .mn-empty) { padding: 5px 8px; color: var(--color-muted, #718096); font-size: var(--font-table, 12px); }
+.mn-opinion-readonly { white-space: pre-wrap; overflow-wrap: anywhere; }
 .mn-group h3 {
   margin: 0;
   padding: 5px 8px;

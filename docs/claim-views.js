@@ -2,7 +2,7 @@ globalThis.ClaimViews = (() => {
   "use strict";
 
   const { countries, HOUR, merchantListings, originalOrderNumber, products, shops, sizeCharts, skus } = globalThis.ClaimData;
-  const { settlementFor, sourceSku, totals } = globalThis.ClaimModel;
+  const { isSkuActive, settlementFor, sourceSku, totals } = globalThis.ClaimModel;
 
   const statuses = { pending: "待发货", shipped: "已发货", signed: "已签收", cancelled: "已取消" };
   const myTabs = { all: "全部", ...statuses };
@@ -181,16 +181,26 @@ globalThis.ClaimViews = (() => {
     const product = products[source.product];
     const sku = skus[original.sku];
     const image = thumbnail(sku.image, preview ? 88 : 80);
-    const count = original.quantity >= 2
-      ? `<strong class="quantity-highlight">${original.quantity}</strong>`
-      : original.quantity;
     return `<div class="original-sku">
       ${preview ? skuPreviewButton(source, original.sku, image) : image}
       <div>
-        <span class="record-name">${product.name}</span>${sub(`${sku.name} × ${count} 件`)}
-        <p class="original-income">收入金额 <strong>${money(source.income, source.currency)}</strong></p>
+        <span class="record-name">${product.name}</span>${sub(`${sku.name} × ${orderQuantity(original.quantity)}`)}
+        ${orderAmount(source)}
       </div>
     </div>`;
+  }
+
+  function orderQuantity(quantity) {
+    return `<strong class="order-quantity${quantity >= 2 ? " quantity-highlight" : ""}">${quantity}</strong> 件`;
+  }
+
+  function orderAmount(source) {
+    const amount = money(source.income, source.currency);
+    return `<details class="order-amount">
+      <summary aria-label="订单金额 ${amount}，查看说明"><span>订单金额</span><span class="order-amount-icon" aria-hidden="true">?</span>
+        <strong class="order-amount-value">${amount}</strong></summary>
+      <p>订单金额按原订单扣除店铺券及平台优惠后的金额计算。抢单后，平台不会额外发放任何补贴。</p>
+    </details>`;
   }
 
   function skuPreviewButton(source, sku, image) {
@@ -198,13 +208,17 @@ globalThis.ClaimViews = (() => {
       data-sku="${sku}" data-product="${source.product}" aria-label="放大查看 ${products[source.product].name} ${skus[sku].name} 图片">${image}</button>`;
   }
 
-  function skuChoices(listing, selected) {
+  function skuChoices(listing, selected, requiredQuantity) {
     return listing.skus.map((id) => {
       const sku = skus[id];
+      const active = isSkuActive(listing, id);
+      const { stock } = listing.skuAvailability[id];
       return `<label class="sku-choice">
-        <input type="radio" name="fulfillment-sku" value="${id}"${id === selected ? " checked" : ""}>
+        <input type="radio" name="fulfillment-sku" value="${id}"${!active ? " disabled" : id === selected ? " checked" : ""}>
         ${thumbnail(sku.image, 76)}
         <span>${sku.name}</span>
+        <span class="badge ${active ? "badge-active" : "badge-inactive"}">${active ? "在架" : "已下架"}</span>
+        <span class="sku-stock${active && stock < requiredQuantity ? " sku-stock-short" : ""}">库存 ${stock === undefined ? "—" : `${stock} 件`}</span>
       </label>`;
     }).join("");
   }
@@ -406,10 +420,10 @@ globalThis.ClaimViews = (() => {
         <span class="app-countdown">剩余 ${deadline(source.expiresAt, now)}</span>
       </header>
       <div class="app-product">${skuPreviewButton(source, original.sku, thumbnail(sku.image, 68))}
-        <div><h3>${product.name}</h3><span>${sku.name} · <strong>${original.quantity} 件</strong></span></div>
+        <div><h3>${product.name}</h3><span>${sku.name} · ${orderQuantity(original.quantity)}</span></div>
       </div>
       <div class="app-card-metrics">
-        <div><span class="app-caption">抢单金额</span><strong class="app-price">${money(source.income, source.currency)}</strong></div>
+        ${orderAmount(source)}
         <div class="app-match"><span>相似度 <strong>${similarity}%</strong></span>${sub(`商品 ID ${listing.id}`)}${listingPresale(listing)}</div>
       </div>
       ${fulfillmentDeadline(source.shipBy, now)}

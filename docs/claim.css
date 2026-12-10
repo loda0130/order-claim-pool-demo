@@ -180,12 +180,17 @@
 }
 .sku-image-button:hover .thumbnail { border-color: var(--color-primary); }
 .original-sku { display: flex; align-items: center; gap: 12px; }
+.order-quantity { font-size: 15px; font-weight: 700; }
 .quantity-highlight {
   color: color-mix(in srgb, var(--color-danger) 75%, var(--color-text));
-  font-weight: 700;
 }
-.original-income { margin-top: 5px; color: var(--color-text); }
-.original-income strong { margin-inline-start: 4px; color: #1769bb; }
+.order-amount { margin-top: 5px; color: var(--color-text); }
+.order-amount summary { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; list-style: none; cursor: pointer; }
+.order-amount summary::-webkit-details-marker { display: none; }
+.order-amount-icon { display: inline-grid; place-items: center; width: 18px; height: 18px; border: 1px solid currentColor; border-radius: 50%; color: #1769bb; font-size: 11px; font-weight: 600; }
+.order-amount[open] .order-amount-icon { background: var(--color-primary-soft); }
+.order-amount-value { color: #1769bb; white-space: nowrap; }
+.order-amount p { margin-top: 4px; max-width: 28em; color: var(--color-muted); font-size: var(--font-table); }
 .destination-cell .record-id { overflow-wrap: anywhere; }
 .claim-table[data-mode="pool"] td { vertical-align: middle; padding-block: 12px; }
 .badge-info { color: #1769bb; background: var(--color-primary-soft); }
@@ -289,6 +294,10 @@
 .sku-choice input { position: absolute; inset: 7px auto auto 7px; margin: 0; accent-color: var(--color-primary); }
 .sku-choice:has(:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
 .sku-choice:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.sku-choice:has(input:disabled) { background: var(--color-soft); cursor: default; }
+.sku-stock, .sku-stock-hint { color: var(--color-muted); font-size: var(--font-table); }
+.sku-stock-short { color: var(--color-warning); }
+.sku-stock-hint { margin-top: 8px; }
 .claim-options:disabled .sku-choice { opacity: .65; cursor: default; }
 .comparison-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; }
 .comparison-original {

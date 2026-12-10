@@ -2,7 +2,8 @@
   "use strict";
 
   const loopback = location.protocol === "http:" && ["localhost", "127.0.0.1"].includes(location.hostname);
-  if (!loopback && location.protocol !== "file:") return;
+  const publicDocs = !loopback && ["http:", "https:"].includes(location.protocol) && globalThis.PublicProjectDocuments;
+  if (!loopback && !publicDocs && location.protocol !== "file:") return;
 
   const disk = globalThis.MeetingNotesFile;
   const slots = [...document.querySelectorAll("[data-meeting-notes]")];
@@ -29,25 +30,26 @@
       <button type="button" class="button button-text" data-mn-action="close" aria-label="关闭会议纪要">关闭</button>
     </header>
     <div class="mn-scroll" hidden>
+      ${publicDocs ? '<p class="mn-view-note">只读 · 内容来自公开仓库已推送的版本。</p>' : ""}
       <section class="mn-group" aria-labelledby="mn-action-title">
         <h3 id="mn-action-title">Codex 修改事项</h3>
         <ol id="mn-list" class="mn-list" role="list" aria-labelledby="mn-action-title"></ol>
-        <button id="mn-add" type="button" class="button button-text" data-mn-action="add" title="Enter 移到下一条，Shift + Enter 在同一条内换行">＋ 新增修改事项</button>
+        ${loopback ? '<button id="mn-add" type="button" class="button button-text" data-mn-action="add" title="Enter 移到下一条，Shift + Enter 在同一条内换行">＋ 新增修改事项</button>' : ""}
       </section>
       <section class="mn-group" aria-labelledby="mn-memo-title">
         <h3 id="mn-memo-title">业务备忘</h3>
         <ol id="mn-memos" class="mn-list" role="list" aria-labelledby="mn-memo-title"></ol>
-        <button id="mn-add-memo" type="button" class="button button-text" data-mn-action="add-memo" title="Enter 移到下一条，Shift + Enter 在同一条内换行">＋ 新增业务备忘</button>
+        ${loopback ? '<button id="mn-add-memo" type="button" class="button button-text" data-mn-action="add-memo" title="Enter 移到下一条，Shift + Enter 在同一条内换行">＋ 新增业务备忘</button>' : ""}
       </section>
-      <button type="button" class="button button-text" data-mn-action="undo-delete" hidden>撤销删除</button>
+      ${loopback ? '<button type="button" class="button button-text" data-mn-action="undo-delete" hidden>撤销删除</button>' : ""}
     </div>
-    <div class="mn-confirm" id="mn-confirm" role="group" aria-label="确认删除" hidden>
+    ${loopback ? `<div class="mn-confirm" id="mn-confirm" role="group" aria-label="确认删除" hidden>
       <p>删除这一条？关闭保存后，它会移出清单，历史仍留在文件中。</p>
       <div class="mn-actions">
         <button type="button" class="button button-secondary" data-mn-action="dismiss">返回</button>
         <button type="button" class="button button-danger" data-mn-action="confirm">删除</button>
       </div>
-    </div>
+    </div>` : ""}
     <footer class="mn-footer" hidden>
       <p id="mn-message" class="mn-message" role="status" aria-live="polite"></p>
     </footer>
@@ -73,7 +75,7 @@
     button.addEventListener("click", () => {
       editor.hidden = true;
       dialog.showModal();
-      if (!loopback) {
+      if (!loopback && !publicDocs) {
         report(startLocalMessage, "warning");
         return;
       }
@@ -156,6 +158,18 @@
       [makeText("dt", "", label), makeText("dd", "", value)]));
   }
 
+  function makeOpinionEditor(entry, index, isMemo, locked) {
+    const input = document.createElement("textarea");
+    input.className = "mn-opinion";
+    input.rows = 1;
+    input.placeholder = isMemo ? "例如开发依赖、上线前的业务准备" : "输入需要 Codex 修改的事项";
+    input.value = locked ? entry.opinion : edits.get(entry.id)?.opinion ?? entry.opinion;
+    input.toggleAttribute("data-mn-locked", locked);
+    input.readOnly = busy || locked;
+    input.setAttribute("aria-label", `第 ${index + 1} 条${isMemo ? "业务备忘" : "修改意见"}`);
+    return input;
+  }
+
   function makeRow(entry, index) {
     const isMemo = disk.isMemo(entry);
     const locked = disk.requiresFollowUp(entry);
@@ -174,14 +188,8 @@
       state.title = complete ? "已处理" : entry.status;
       main.append(state);
     }
-    const input = document.createElement("textarea");
-    input.className = "mn-opinion";
-    input.rows = 1;
-    input.placeholder = isMemo ? "例如开发依赖、上线前的业务准备" : "输入需要 Codex 修改的事项";
-    input.value = locked ? entry.opinion : edits.get(entry.id)?.opinion ?? entry.opinion;
-    input.toggleAttribute("data-mn-locked", locked);
-    input.readOnly = busy || locked;
-    input.setAttribute("aria-label", `第 ${index + 1} 条${isMemo ? "业务备忘" : "修改意见"}`);
+    const opinion = loopback ? makeOpinionEditor(entry, index, isMemo, locked)
+      : makeText("p", "mn-opinion mn-opinion-readonly", entry.opinion);
     const actions = makeText("div", "mn-row-actions", "");
     const details = makeText("dl", "mn-details", "");
     details.id = `mn-details-${entry.id}`;
@@ -190,12 +198,14 @@
     const toggle = rowButton(details.hidden ? "查看详情" : "收起详情", "details", entry.id);
     toggle.setAttribute("aria-controls", details.id);
     toggle.setAttribute("aria-expanded", String(!details.hidden));
-    const remove = rowButton("删除", "delete", entry.id, "button-delete");
-    remove.setAttribute("aria-label", `删除第 ${index + 1} 条${isMemo ? "业务备忘" : "修改事项"}`);
     actions.append(toggle);
-    if (locked) actions.append(rowButton("追加修改", "append", entry.id));
-    actions.append(remove);
-    main.append(input, actions);
+    if (loopback) {
+      const remove = rowButton("删除", "delete", entry.id, "button-delete");
+      remove.setAttribute("aria-label", `删除第 ${index + 1} 条${isMemo ? "业务备忘" : "修改事项"}`);
+      if (locked) actions.append(rowButton("追加修改", "append", entry.id));
+      actions.append(remove);
+    }
+    main.append(opinion, actions);
     row.append(main, details);
     return row;
   }
@@ -217,8 +227,8 @@
     for (const list of [taskList, memoList]) {
       const isMemo = list === memoList;
       const group = rows.filter((entry) => disk.isMemo(entry) === isMemo);
-      if (!group.length) group.push(newDraft(isMemo));
-      list.replaceChildren(...group.map(makeRow));
+      if (!group.length && loopback) group.push(newDraft(isMemo));
+      list.replaceChildren(...(group.length ? group.map(makeRow) : [makeText("li", "mn-empty", isMemo ? "暂无业务备忘" : "暂无修改事项")]));
       list.querySelectorAll("textarea").forEach(resizeOpinion);
     }
     const pending = visible.filter((entry) => !disk.isMemo(entry) && entry.status === "待处理").length;
@@ -228,7 +238,7 @@
       badge.textContent = pending ? String(pending) : "";
       button.setAttribute("aria-label", pending ? `会议纪要，${pending} 条待处理` : "会议纪要");
     }
-    actionButton("undo-delete").hidden = !cancellations.size;
+    if (loopback) actionButton("undo-delete").hidden = !cancellations.size;
     syncDirty();
   }
 
@@ -340,19 +350,20 @@
   async function loadRecords() {
     report("正在读取项目纪要…");
     try {
-      const result = await requestNotes();
+      const result = publicDocs ? disk.parse(await publicDocs.read("MEETING_NOTES.md")) : await requestNotes();
       records = result.records;
       editor.hidden = false;
       render();
       report(result.warnings.join(" "), "warning");
-      focusOpinion(taskList);
+      if (loopback) focusOpinion(taskList);
     } catch (error) {
-      report(`读取失败。${error.message === "Failed to fetch" ? startLocalMessage : error.message}`, "error");
+      report(`读取失败。${publicDocs ? "暂时无法读取公开仓库的会议纪要，请稍后重试。" :
+        error.message === "Failed to fetch" ? startLocalMessage : error.message}`, "error");
     }
   }
 
   function closeDialog() {
-    dismissConfirm(false);
+    if (loopback) dismissConfirm(false);
     expanded.clear();
     drafts.clear();
     dialog.close();
@@ -361,7 +372,7 @@
   }
 
   async function requestClose() {
-    if (!isDirty()) {
+    if (!loopback || !isDirty()) {
       closeDialog();
       return;
     }
@@ -401,8 +412,8 @@
     }
   }
 
-  editor.addEventListener("input", (event) => updateOpinion(event.target));
-  editor.addEventListener("keydown", (event) => {
+  if (loopback) editor.addEventListener("input", (event) => updateOpinion(event.target));
+  if (loopback) editor.addEventListener("keydown", (event) => {
     if (!event.target.matches("textarea:not([readonly])") || event.key !== "Enter" || event.shiftKey ||
       event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
@@ -425,6 +436,7 @@
     const button = event.target.closest("button[data-mn-action]");
     if (!button || busy) return;
     const { mnAction: action, mnId: id } = button.dataset;
+    if (!loopback && action !== "close" && action !== "details") return;
     if (confirmDelete && !["confirm", "dismiss", "close"].includes(action)) return;
     switch (action) {
       case "close":
