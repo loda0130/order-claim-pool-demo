@@ -79,8 +79,10 @@ globalThis.ClaimData = (() => {
     ["83230008", "d", "rope", "match-rope", ["rope", "violetRope"]],
   ];
 
+  const demoPresale = { startsAt: "2026-12-01T09:00:00+08:00", endsAt: "2026-12-20T18:00:00+08:00" };
+  const presaleByListing = { "83210001": demoPresale, "83210002": demoPresale };
   const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options]) => [
-    id, { id, shop, product, image, skus: options, detail: `detail-${product}` },
+    id, { id, shop, product, image, skus: options, detail: `detail-${product}`, presale: presaleByListing[id] },
   ]));
 
   // Recorded same-product results from the simulated image matching at cancellation.

@@ -1,7 +1,7 @@
 globalThis.ClaimViews = (() => {
   "use strict";
 
-  const { countries, HOUR, originalOrderNumber, products, shops, skus } = globalThis.ClaimData;
+  const { countries, HOUR, merchantListings, originalOrderNumber, products, shops, skus } = globalThis.ClaimData;
   const { settlementFor, sourceSku, totals } = globalThis.ClaimModel;
 
   const statuses = { pending: "待发货", shipped: "已发货", signed: "已签收", cancelled: "已取消" };
@@ -49,6 +49,11 @@ globalThis.ClaimViews = (() => {
       ["source", "来源订单号", "输入原订单号"], ["order", "承接订单号", "输入新订单号"],
       ["merchant", "原商家", "输入原商家"], ["shop", "承接商家", "输入承接商家"],
       ["country", "目的国", countryOptions],
+    ],
+    orders: [
+      ["order", "子订单号", "输入子订单号"], ["shop", "商家名称", "输入商家名称"],
+      ["status", "发货状态", Object.entries(statuses)],
+      ["sale", "商品销售类型", [["presale", "预售"], ["regular", "现货"]]],
     ],
     pending: [
       ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
@@ -105,11 +110,25 @@ globalThis.ClaimViews = (() => {
       && sources.some((source) => includes(originalOrderNumber(source), filters.source) && includes(source.merchant, filters.merchant));
   }
 
+  function filterOpsOrder(order, filters) {
+    const sale = merchantListings[order.listingId]?.presale ? "presale" : "regular";
+    return includes(order.number, filters.order) && includes(shops[order.shop].name, filters.shop)
+      && equals(order.status, filters.status) && equals(sale, filters.sale);
+  }
+
   const sub = (value) => `<span class="record-id">${value}</span>`;
   const escapeText = (value) => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   const assetVersion = new URL(document.currentScript.src).search;
   const imagePath = (image) => `./assets/claim/${image}.png${assetVersion}`;
   const thumbnail = (image, size = 42) => `<img class="thumbnail" src="${imagePath(image)}" alt="" width="${size}" height="${size}">`;
+
+  function listingPresale(listing) {
+    if (!listing?.presale) return "";
+    const { startsAt, endsAt } = listing.presale;
+    return `<div class="listing-presale"><span class="badge badge-pending">预售</span>
+      <span class="presale-period" aria-label="预售起止时间"><time datetime="${startsAt}">${stamp(Date.parse(startsAt))}</time>
+      <span>至</span> <time datetime="${endsAt}">${stamp(Date.parse(endsAt))}</time></span></div>`;
+  }
   const skuNames = (lines) => lines.map((line) => `${skus[line.sku].name} × ${line.quantity}`).join("、");
   const numeric = (value) => `<td class="numeric">${value}</td>`;
   const columns = (labels) => labels.map((column) => {
@@ -117,10 +136,10 @@ globalThis.ClaimViews = (() => {
     return `<th scope="col" class="${className}">${label}</th>`;
   }).join("");
 
-  function productCell(productId, lines, { productCode, image = products[productId].image } = {}) {
+  function productCell(productId, lines, { productCode, image = products[productId].image, listing } = {}) {
     const product = products[productId];
     return `<div class="item-cell">${thumbnail(image)}<div>
-      <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${sub(skuNames(lines))}
+      <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${listingPresale(listing)}${sub(skuNames(lines))}
       ${sub(product.category.join(" › "))}</div></div>`;
   }
 
@@ -232,6 +251,8 @@ globalThis.ClaimViews = (() => {
         ["剩余金额 / 件数", "numeric"], ["截止 / 剩余时间", "time-column"], ["操作", "action-cell"]],
       expired: [["原订单号", "source-order-column"], ["原商家", "merchant-column"], "入池原因", ["商品 / 类目", "product-column"], "目的国",
         ["过期金额 / 件数", "numeric"], ["到期时间", "time-column"], "退款状态", ["操作", "action-cell"]],
+      orders: [["子订单号", "order-column"], ["商家名称", "merchant-column"], ["商品 ID", "ops-product-code"],
+        ["商品", "ops-order-product"], "规格", ["数量", "numeric"], ["收入金额", "numeric"], ["操作", "action-cell"]],
     };
     if (mode !== "claimed") return `<tr>${columns(sets[mode])}</tr>`;
     return `<tr class="grouped-head"><th scope="col" rowspan="2" class="product-column">商品 / 目的国</th>
@@ -245,7 +266,7 @@ globalThis.ClaimViews = (() => {
     const { source, listing, similarity } = offer;
     return `<tr><td>${originalSkuSummary(offer, true)}</td>
       <td><div class="item-cell">${thumbnail(listing.image, 50)}<div>
-        <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}
+        <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}${listingPresale(listing)}
         ${button("对比图片", "compare-images", source.id)}
       </div></div></td>
       <td class="destination-cell">${destinationText(source)}</td>
@@ -272,7 +293,7 @@ globalThis.ClaimViews = (() => {
     const image = order.listingId ? skus[order.items[0].sku].image : undefined;
     return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
       <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
-      <td>${productCell(order.product, order.items, { productCode, image })}</td><td>${countryText(order.country)}</td>
+      <td>${productCell(order.product, order.items, { productCode, image, listing: merchantListings[order.listingId] })}</td><td>${countryText(order.country)}</td>
       ${amountCell(order.items, order.currency)}<td class="shipping-cell">${statusCell(order, true)}${sub(`最晚上网 ${stamp(order.shipBy)}`)}
       ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...actions)}</tr>`;
   }
@@ -295,6 +316,27 @@ globalThis.ClaimViews = (() => {
       <td><span class="record-name">${order.number}</span>${sub(shops[order.shop].name)}${sub(stamp(order.claimedAt))}</td>
       ${amountCell(order.items, order.currency)}<td>${stamp(order.shipBy)}</td><td>${statusCell(order)}</td>
       ${actionCell(button("查看详情", "claimed-detail", order.id))}</tr>`;
+  }
+
+  function opsOrderRow(order, sources) {
+    const product = products[order.product];
+    const amount = totals(order.items);
+    const listing = merchantListings[order.listingId];
+    return `<tr class="ops-order-summary"><td colspan="8"><div class="ops-order-meta">
+      <span>原订单 <strong>${sources.map(originalOrderNumber).join("、") || "—"}</strong></span>
+      <span>接单时间 <strong>${stamp(order.claimedAt)}</strong></span>
+      <span>目的国 <strong>${countryText(order.country)}</strong></span>
+      <span>发货状态 <strong>${statuses[order.status]}</strong></span>
+    </div></td></tr>
+    <tr>
+      <td><span class="record-name">${order.number}</span><span class="badge badge-info ops-claim-badge">抢单订单</span></td>
+      <td>${shops[order.shop].name}</td>
+      <td><strong>${order.listingId ?? product.id}</strong>${listingPresale(listing)}</td>
+      <td><div class="item-cell">${thumbnail(skus[order.items[0].sku].image)}<span>${product.name}</span></div></td>
+      <td>${order.items.map(({ sku }) => skus[sku].name).join("、")}</td>
+      ${numeric(`${amount.quantity} 件`)}${numeric(money(amount.amount, order.currency))}
+      ${actionCell(button("查看详情", "claimed-detail", order.id))}
+    </tr>`;
   }
 
   function detailsList(entries) {
@@ -341,7 +383,7 @@ globalThis.ClaimViews = (() => {
   function orderDetails(order, sources) {
     const entries = [["承接订单号", order.number], ["承接商家", shops[order.shop].name],
       ["接单时间", stamp(order.claimedAt)], ["最晚上网时间", stamp(order.shipBy)], ["履约状态", statusCell(order)]];
-    if (order.listingId) entries.push(["承接商品 ID", order.listingId]);
+    if (order.listingId) entries.push(["承接商品 ID", order.listingId + listingPresale(merchantListings[order.listingId])]);
     if (order.refund) entries.push(["模拟退款", order.refund]);
     const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
       ["数量", "numeric"], ["收入金额", "numeric"]],
@@ -354,10 +396,10 @@ globalThis.ClaimViews = (() => {
   return {
     statuses, myTabs, opsTabs, money, date,
     stamp, countryText, countdown, filterForm, filterPool,
-    filterMine, filterSources, filterClaimed, sub, escapeText,
+    filterMine, filterSources, filterClaimed, filterOpsOrder, sub, escapeText, listingPresale,
     thumbnail, destinationText, originalSkuSummary, skuChoices, comparisonDetails,
     skuImagePreview, tableHead, poolRow, reminderItems, mineRow,
-    sourceRow, claimedRow, detailsList, itemDetails, poolDetails,
+    sourceRow, claimedRow, opsOrderRow, detailsList, itemDetails, poolDetails,
     sourceDetails, orderDetails,
   };
 })();

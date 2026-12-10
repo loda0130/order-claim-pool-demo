@@ -8,7 +8,7 @@
   } = globalThis.ClaimModel;
   const {
     claimedRow, comparisonDetails, countdown, countryText, detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
-    filterSources, mineRow, myTabs, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
+    filterOpsOrder, filterSources, mineRow, myTabs, opsOrderRow, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
     skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
   } = globalThis.ClaimViews;
 
@@ -19,6 +19,7 @@
     pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单，按图片相似度排序。" },
     mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
     ops: { title: "运营抢单池", section: "运营中心", description: "查看待抢订单、追溯承接关系和过期处理。" },
+    orders: { title: "运营订单列表", section: "订单管理", heading: "订单明细", description: "按子订单查看承接商品、发货状态和预售时间。" },
   };
   const filters = byId("view-filters");
   const shopSelect = byId("shop-select");
@@ -116,6 +117,10 @@
     showOrderReminder();
   });
 
+  function isMerchantView() {
+    return view === "pool" || view === "mine";
+  }
+
   function renderRoute(focusHeading = false) {
     const route = location.hash.slice(1);
     view = Object.hasOwn(views, route) ? route : "pool";
@@ -129,7 +134,7 @@
     byId("section-name").textContent = section;
     byId("breadcrumb-page").textContent = title;
     byId("page-description").textContent = description;
-    byId("merchant-tools").hidden = view === "ops";
+    byId("merchant-tools").hidden = !isMerchantView();
     prepareView();
     if (focusHeading) byId("page-title").focus();
   }
@@ -191,6 +196,10 @@
       return state.orders.filter((order) => order.shop === shop && (mineTab === "all" || order.status === mineTab)
         && filterMine(order, compiledFilters));
     }
+    if (view === "orders") {
+      return state.orders.filter((order) => filterOpsOrder(order, compiledFilters))
+        .sort((a, b) => b.claimedAt - a.claimedAt);
+    }
     if (opsTab === "claimed") {
       return state.orders.filter((order) => filterClaimed(order, sourcesFor(order), compiledFilters));
     }
@@ -200,8 +209,8 @@
   }
 
   function renderTabs() {
-    statusTabs.hidden = view === "pool";
-    if (view === "pool") return;
+    statusTabs.hidden = view !== "mine" && view !== "ops";
+    if (statusTabs.hidden) return;
     const merchant = view === "mine";
     const active = merchant ? mineTab : opsTab;
     const tabs = merchant ? myTabs : opsTabs;
@@ -246,9 +255,10 @@
       if (mode === "pool") return poolRow(record, now);
       if (mode === "mine") return mineRow(record, selected.has(record.id));
       if (mode === "claimed") return claimedRow(record, sourcesFor(record));
+      if (mode === "orders") return opsOrderRow(record, sourcesFor(record));
       return sourceRow(record, mode, now);
     });
-    const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 8, expired: 9 };
+    const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 8, expired: 9, orders: 8 };
     const emptyMessage = Object.values(compiledFilters).some(Boolean) ? "没有符合筛选条件的记录" : `暂无${heading}`;
     tableBody.innerHTML = rowMarkup.join("") || `<tr><td class="empty-state" colspan="${columnCount[mode]}">${emptyMessage}</td></tr>`;
     updateSelection();
@@ -347,7 +357,7 @@
 
   function showOrderReminder(trigger) {
     const openDialog = document.querySelector("dialog[open]");
-    if (view === "ops" || document.hidden || (openDialog && openDialog !== reminderDialog)) return;
+    if (!isMerchantView() || document.hidden || (openDialog && openDialog !== reminderDialog)) return;
     const offers = poolOrders(state, shop, nowFor(state));
     const previous = reminderHistory[shop];
     const seen = new Set(previous?.generation === state.generation ? previous.ids : []);
@@ -378,7 +388,7 @@
   }
 
   async function simulatePush(trigger) {
-    if (view === "ops") return;
+    if (!isMerchantView()) return;
     const recipient = shop;
     trigger.disabled = true;
     try {

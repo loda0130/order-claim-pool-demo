@@ -33,6 +33,34 @@
 .claim-table[data-mode="claimed"] table { min-width: 1150px; }
 .claim-table[data-mode="pending"] table { min-width: 1050px; }
 .claim-table[data-mode="expired"] table { min-width: 1170px; }
+.claim-table[data-mode="orders"] table { min-width: 1040px; }
+.claim-table[data-mode="orders"] .order-column { width: 222px; }
+.claim-table[data-mode="orders"] .merchant-column { width: 100px; }
+.claim-table .ops-product-code { width: 148px; }
+.claim-table .ops-order-product { width: 17%; }
+.claim-table[data-mode="orders"] th.numeric { width: 76px; }
+.claim-table .ops-order-summary td {
+  padding-block: 9px;
+  background: var(--color-soft);
+  border-top: 1px solid var(--color-line);
+}
+.ops-order-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  color: var(--color-muted);
+}
+.ops-order-meta strong { margin-inline-start: 4px; color: var(--color-text); }
+.listing-presale, .ops-claim-badge { margin-top: 5px; }
+.presale-period {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-muted);
+  font-size: var(--font-small);
+  line-height: 1.45;
+}
+.presale-period time { display: block; }
+.presale-period time:last-child { display: inline-block; }
 .claim-table .product-column { width: 25%; }
 .claim-table[data-mode="pool"] .product-column { width: 34%; }
 .claim-table[data-mode="pool"] .similar-column { width: 20%; }
