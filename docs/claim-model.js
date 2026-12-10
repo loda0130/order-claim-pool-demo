@@ -3,12 +3,13 @@ globalThis.ClaimModel = (() => {
 
   const {
     additionalCountrySources, HOUR, merchantListings, newClaimOrderNumber, randomizeDemoQuantity, sampleSources,
-    shops, skus, withSourceDetails,
+    shops, skus, withDemoListingMatches, withSourceDetails,
   } = globalThis.ClaimData;
 
   const entryReasons = new Set(["商家主动无法发货", "发货超时"]);
   const nowFor = (state) => Date.now() + state.offset;
   const isPending = (source, now) => !source.claimId && source.expiresAt > now;
+  const isListingActive = (state, id) => state.listingStatuses?.[id] !== "inactive";
   const totals = (lines) => lines.reduce((sum, line) => ({
     quantity: sum.quantity + line.quantity,
     amount: sum.amount + (line.amount ?? line.price * line.quantity),
@@ -31,13 +32,17 @@ globalThis.ClaimModel = (() => {
     return { state: { ...state, sources: [...state.sources, record] }, source: record };
   }
 
-  function offerFor(source, shop) {
-    const original = sourceSku(source);
-    if (!original || source.merchantId === shop) return;
-    const match = Object.entries(source.matches)
-      .filter(([id]) => merchantListings[id]?.shop === shop)
-      .sort(([firstId, firstScore], [secondId, secondScore]) => secondScore - firstScore || firstId.localeCompare(secondId))[0];
+  function claimableMatches(source) {
+    if (!sourceSku(source)) return [];
+    return Object.entries(source.matches)
+      .filter(([id]) => merchantListings[id] && merchantListings[id].shop !== source.merchantId)
+      .sort(([firstId, firstScore], [secondId, secondScore]) => secondScore - firstScore || firstId.localeCompare(secondId));
+  }
+
+  function offerFor(state, source, shop) {
+    const match = claimableMatches(source).find(([id]) => merchantListings[id].shop === shop && isListingActive(state, id));
     if (!match) return;
+    const original = sourceSku(source);
     const [listingId, similarity] = match;
     return {
       source, original, similarity, listing: merchantListings[listingId],
@@ -46,7 +51,7 @@ globalThis.ClaimModel = (() => {
   }
 
   function poolOrders(state, shop, now) {
-    return state.sources.filter((source) => isPending(source, now)).map((source) => offerFor(source, shop))
+    return state.sources.filter((source) => isPending(source, now)).map((source) => offerFor(state, source, shop))
       .filter(Boolean)
       .sort((a, b) => b.similarity - a.similarity || a.source.expiresAt - b.source.expiresAt || a.source.id.localeCompare(b.source.id));
   }
@@ -57,7 +62,7 @@ globalThis.ClaimModel = (() => {
 
   function simulateOrderPush(state, shop, now) {
     const matches = state.sources.filter((source) => source.id.startsWith("DEMO-S"))
-      .map((source) => offerFor(source, shop)).filter(Boolean);
+      .map((source) => offerFor(state, source, shop)).filter(Boolean);
     if (!matches.length) return { state };
     const template = matches[Math.floor(Math.random() * matches.length)];
     const { claimId, ...sample } = randomizeDemoQuantity(template.source, template.original);
@@ -93,7 +98,7 @@ globalThis.ClaimModel = (() => {
       const entered = enterPool(state, source);
       state = entered.state;
       if (orderStatus) {
-        const offer = offerFor(entered.source, "b");
+        const offer = offerFor(state, entered.source, "b");
         state = addClaim(state, offer, offer.original.sku, source.id, now - 4 * HOUR, orderStatus).state;
       }
     }
@@ -113,6 +118,9 @@ globalThis.ClaimModel = (() => {
         return original ? randomizeDemoQuantity(source, original) : source;
       });
       state = { ...state, dataVersion: 5, sources };
+    }
+    if (state.dataVersion < 6) {
+      state = { ...state, dataVersion: 6, sources: state.sources.map(withDemoListingMatches) };
     }
     if (state.orders.every((order) => order.number)) return state;
 
@@ -135,7 +143,7 @@ globalThis.ClaimModel = (() => {
     const source = state.sources.find((record) => record.id === sourceId);
     if (!source || source.claimId) return fail("这笔订单已不可抢，请返回列表查看其他订单。", "unavailable");
     if (source.expiresAt <= now) return fail("这笔订单已到期，请返回列表查看其他订单。", "unavailable");
-    const offer = offerFor(source, shop);
+    const offer = offerFor(state, source, shop);
     if (!offer) return fail("本店当前没有匹配这笔订单的同款商品。", "unavailable");
     if (offer.version !== version) return fail("订单信息已变化。请核对最新信息后重新确认。", "changed", offer);
     if (!offer.listing.skus.includes(sku)) return fail("请选择一个用于履约的 SKU。", "sku");
@@ -147,7 +155,7 @@ globalThis.ClaimModel = (() => {
   function simulateCompetingClaim(state, { sourceId, shop, id }, now) {
     const source = state.sources.find((record) => record.id === sourceId);
     const other = source && isPending(source, now)
-      ? Object.keys(shops).filter((key) => key !== shop).map((key) => offerFor(source, key)).find(Boolean)
+      ? Object.keys(shops).filter((key) => key !== shop).map((key) => offerFor(state, source, key)).find(Boolean)
       : null;
     if (!other) return { state, error: "当前没有其他匹配商家可承接这笔订单。" };
     const sku = other.listing.skus.includes(other.original.sku) ? other.original.sku : other.listing.skus[0];
@@ -201,8 +209,8 @@ globalThis.ClaimModel = (() => {
   }
 
   return {
-    nowFor, isPending, totals, sourceSku, enterPool,
-    poolOrders, simulateOrderPush, initialState, upgradeState, submitClaim,
+    nowFor, isPending, isListingActive, totals, sourceSku, enterPool,
+    poolOrders, claimableMatches, simulateOrderPush, initialState, upgradeState, submitClaim,
     simulateCompetingClaim, settlementFor, updateTrackingNumber, updateOrders,
   };
 })();

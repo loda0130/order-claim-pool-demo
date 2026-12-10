@@ -4,9 +4,9 @@ globalThis.ClaimData = (() => {
   const HOUR = 60 * 60 * 1000;
 
   const shops = {
-    b: { name: "示例商家 B", category: "家居生活" },
-    c: { name: "示例商家 C", category: "家居生活" },
-    d: { name: "示例商家 D", category: "运动户外" },
+    b: { name: "示例商家 B", category: "家居生活", owner: "林同学" },
+    c: { name: "示例商家 C", category: "家居生活", owner: "周同学" },
+    d: { name: "示例商家 D", category: "运动户外", owner: "方同学" },
   };
 
   const countries = { DE: "德国", FR: "法国", ES: "西班牙", IT: "意大利" };
@@ -68,21 +68,33 @@ globalThis.ClaimData = (() => {
   };
 
   const listingSamples = [
-    ["83210001", "b", "cup", "match-cup", ["white", "blue", "sage"]],
-    ["83220001", "c", "cup", "cup-blue", ["white", "blue"]],
-    ["83210002", "b", "box", "match-box", ["ivory", "blush"]],
-    ["83220002", "c", "box", "box", ["ivory", "blush"]],
-    ["83210003", "b", "glass", "match-glass", ["clear", "frosted"]],
-    ["83210004", "b", "bowl", "match-bowl", ["ceramic", "greenBowl"]],
-    ["83210005", "b", "tray", "match-tray", ["bamboo"]],
-    ["83210006", "b", "jar", "match-jar", ["jar"]],
-    ["83230008", "d", "rope", "match-rope", ["rope", "violetRope"]],
+    ["83210001", "b", "cup", "match-cup", ["white", "blue", "sage"], 899],
+    ["83220001", "c", "cup", "cup-blue", ["white", "blue"], 949],
+    ["83210002", "b", "box", "match-box", ["ivory", "blush"], 799],
+    ["83220002", "c", "box", "box", ["ivory", "blush"], 849],
+    ["83210003", "b", "glass", "match-glass", ["clear", "frosted"], 599],
+    ["83210004", "b", "bowl", "match-bowl", ["ceramic", "greenBowl"], 649],
+    ["83210005", "b", "tray", "match-tray", ["bamboo"], 1099],
+    ["83210006", "b", "jar", "match-jar", ["jar"], 899],
+    ["83230008", "d", "rope", "match-rope", ["rope", "violetRope"], 749],
+    ["83210007", "b", "cup", "match-cup", ["white", "sage"], 929],
+    ["83210008", "b", "cup", "cup-blue", ["white", "blue"], 979],
+    ["83220007", "c", "cup", "match-cup", ["white"], 899],
+    ["83220008", "c", "cup", "cup-blue", ["white", "blue"], 1029],
   ];
 
+  const demoShippingByShop = {
+    b: { DE: 199, FR: 249, ES: 299, IT: 279 },
+    c: { DE: 229, FR: 269, ES: 319, IT: 299 },
+    d: { DE: 179, FR: 229, ES: 279, IT: 249 },
+  };
   const demoPresale = { startsAt: "2026-12-01T09:00:00+08:00", endsAt: "2026-12-20T18:00:00+08:00" };
   const presaleByListing = { "83210001": demoPresale, "83210002": demoPresale };
-  const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options]) => [
-    id, { id, shop, product, image, skus: options, detail: `detail-${product}`, presale: presaleByListing[id] },
+  const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options, salePrice]) => [
+    id, {
+      id, shop, product, image, skus: options, detail: `detail-${product}`, presale: presaleByListing[id],
+      salePrice, currency: "EUR", shippingFees: demoShippingByShop[shop],
+    },
   ]));
 
   // Recorded same-product results from the simulated image matching at cancellation.
@@ -96,6 +108,13 @@ globalThis.ClaimData = (() => {
     jar: { "83210006": 89 },
     rope: { "83230008": 96 },
   };
+
+  // One fictional source has extra lower-ranked listings to demonstrate the full-list dialog.
+  function withDemoListingMatches(source) {
+    if (source.id !== "DEMO-S011") return source;
+    const extraMatches = { "83210007": 93, "83220007": 92, "83210008": 91, "83220008": 90 };
+    return { ...source, matches: { ...extraMatches, ...source.matches } };
+  }
 
   // Illustrative routing areas and order-level coupon / promotion amounts, in cents.
   const areas = {
@@ -202,7 +221,7 @@ globalThis.ClaimData = (() => {
 
   return {
     HOUR, shops, countries, originalOrderNumber, newClaimOrderNumber,
-    products, skus, merchantListings, withSourceDetails, randomizeDemoQuantity,
+    products, skus, merchantListings, withSourceDetails, withDemoListingMatches, randomizeDemoQuantity,
     sampleSources, additionalCountrySources,
   };
 })();

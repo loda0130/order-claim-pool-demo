@@ -8,12 +8,12 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./ui/meeting-notes.css">
   <link rel="stylesheet" href="./ui/prd-dialog.css">
-  <link rel="stylesheet" href="./claim.css?v=order-tags-2">
+  <link rel="stylesheet" href="./claim.css?v=ops-claimable-detail-1">
   <!-- Load in dependency order so the demo also starts when opened as a local file. -->
-  <script src="./claim-data.js?v=order-tags-1" defer></script>
-  <script src="./claim-model.js?v=order-tags-1" defer></script>
-  <script src="./claim-views.js?v=order-tags-3" defer></script>
-  <script src="./claim-app.js?v=order-tags-3" defer></script>
+  <script src="./claim-data.js?v=ops-claimable-detail-1" defer></script>
+  <script src="./claim-model.js?v=ops-claimable-detail-1" defer></script>
+  <script src="./claim-views.js?v=ops-claimable-detail-2" defer></script>
+  <script src="./claim-app.js?v=ops-claimable-detail-1" defer></script>
   <script src="./ui/meeting-notes-file.js" defer></script>
   <script src="./ui/meeting-notes.js" defer></script>
   <script src="./ui/prd-dialog.js" defer></script>
@@ -155,6 +155,16 @@
     <div class="dialog-layout">
       <header class="dialog-heading"><h2 id="details-heading"></h2></header>
       <div id="details-body" class="dialog-content detail-content"></div>
+      <footer class="dialog-actions">
+        <button class="button button-secondary" type="button" data-action="close-dialog" autofocus>返回</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="listing-details-dialog" class="details-dialog" aria-labelledby="listing-details-heading">
+    <div class="dialog-layout">
+      <header class="dialog-heading"><h2 id="listing-details-heading"></h2></header>
+      <div id="listing-details-body" class="dialog-content detail-content"></div>
       <footer class="dialog-actions">
         <button class="button button-secondary" type="button" data-action="close-dialog" autofocus>返回</button>
       </footer>

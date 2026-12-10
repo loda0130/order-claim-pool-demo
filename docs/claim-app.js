@@ -1,13 +1,14 @@
 (async () => {
   "use strict";
 
-  const { HOUR, products, shops, skus } = globalThis.ClaimData;
+  const { HOUR, merchantListings, products, shops, skus } = globalThis.ClaimData;
   const {
-    initialState, isPending, nowFor, poolOrders, simulateCompetingClaim, simulateOrderPush, submitClaim,
+    claimableMatches, initialState, isListingActive, isPending, nowFor, poolOrders, simulateCompetingClaim, simulateOrderPush, submitClaim,
     updateOrders, updateTrackingNumber, upgradeState,
   } = globalThis.ClaimModel;
   const {
-    claimedRow, comparisonDetails, countdown, countryText, detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
+    claimableListingDetails, claimableProductTable, claimableSourceSummary, claimedRow, comparisonDetails, countdown, countryText,
+    detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool,
     filterOpsOrder, filterSources, mineRow, myTabs, opsOrderRow, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
     skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
   } = globalThis.ClaimViews;
@@ -15,6 +16,7 @@
   const byId = (id) => document.getElementById(id);
   const storageKey = `claim-pool-v1:${new URL(".", location.href).pathname}`;
   const reminderKey = `${storageKey}:order-reminders`;
+  const demoOpsResponsibleShop = "b";
   const views = {
     pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单，按图片相似度排序。" },
     mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
@@ -28,6 +30,7 @@
   const claimDialog = byId("claim-dialog");
   const confirmDialog = byId("confirm-dialog");
   const detailsDialog = byId("details-dialog");
+  const listingDetailsDialog = byId("listing-details-dialog");
   const reminderDialog = byId("order-reminder");
   const pushButton = byId("simulate-push");
   const claimForm = byId("claim-form");
@@ -174,6 +177,9 @@
     feedback();
     render();
   });
+  filters.addEventListener("change", (event) => {
+    if (event.target.name === "responsibleShop") filters.requestSubmit();
+  });
   filters.addEventListener("reset", () => {
     compiledFilters = {};
     const more = filters.querySelector("summary");
@@ -203,9 +209,13 @@
     if (opsTab === "claimed") {
       return state.orders.filter((order) => filterClaimed(order, sourcesFor(order), compiledFilters));
     }
-    return state.sources.filter((source) => !source.claimId && (opsTab === "pending" ? source.expiresAt > now : source.expiresAt <= now)
+    const pending = opsTab === "pending";
+    const sources = pending && compiledFilters.responsibleShop
+      ? poolOrders(state, demoOpsResponsibleShop, now).map(({ source }) => source)
+      : state.sources;
+    return sources.filter((source) => !source.claimId && (pending ? source.expiresAt > now : source.expiresAt <= now)
       && filterSources(source, compiledFilters))
-      .sort((a, b) => opsTab === "pending" ? a.expiresAt - b.expiresAt : b.expiresAt - a.expiresAt);
+      .sort((a, b) => pending ? a.expiresAt - b.expiresAt : b.expiresAt - a.expiresAt);
   }
 
   function renderTabs() {
@@ -256,12 +266,13 @@
       if (mode === "mine") return mineRow(record, selected.has(record.id));
       if (mode === "claimed") return claimedRow(record, sourcesFor(record));
       if (mode === "orders") return opsOrderRow(record, sourcesFor(record));
-      return sourceRow(record, mode, now);
+      return sourceRow(record, mode, now, mode === "pending" ? claimableMatches(record) : []);
     });
-    const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 8, expired: 9, orders: 8 };
+    const columnCount = { pool: 5, mine: 8, claimed: 8, pending: 9, expired: 9, orders: 8 };
     const emptyMessage = Object.values(compiledFilters).some(Boolean) ? "没有符合筛选条件的记录" : `暂无${heading}`;
     tableBody.innerHTML = rowMarkup.join("") || `<tr><td class="empty-state" colspan="${columnCount[mode]}">${emptyMessage}</td></tr>`;
     updateSelection();
+    refreshClaimableStatuses(now);
     if (focused?.action) {
       findAction(focused.action, focused.id)?.focus({ preventScroll: true });
     } else if (focused?.select && focused.select !== "page") {
@@ -422,10 +433,57 @@
   function openDetails(title, content, trigger, mode) {
     detailsDialog.classList.toggle("sku-preview-dialog", mode === "preview");
     detailsDialog.classList.toggle("compare-dialog", mode === "compare");
+    detailsDialog.classList.toggle("claimable-dialog", mode === "claimable-products");
     byId("details-heading").textContent = title;
     const body = byId("details-body");
     body.innerHTML = content;
     showDialog(detailsDialog, trigger);
+    body.scrollTop = 0;
+  }
+
+  function openClaimableProducts(trigger, id) {
+    const source = state.sources.find((record) => record.id === id);
+    if (!source || !isPending(source, nowFor(state))) {
+      render();
+      feedback("这笔订单已不可抢。", true);
+      return;
+    }
+    const matches = claimableMatches(source);
+    openDetails("可抢单商品", `${claimableSourceSummary(source)}
+      <p class="claimable-order-status" role="status" data-claimable-source="${id}"></p>
+      <label class="filter-checkbox"><input type="checkbox" id="claimable-owned-only">仅显示我负责的店铺</label>
+      <div id="claimable-product-results">${claimableProductTable(source, matches)}</div>`, trigger, "claimable-products");
+    refreshClaimableStatuses(nowFor(state));
+    byId("claimable-owned-only").addEventListener("change", (event) => {
+      const visible = event.target.checked ? matches.filter(([listingId]) => merchantListings[listingId].shop === demoOpsResponsibleShop) : matches;
+      byId("claimable-product-results").innerHTML = claimableProductTable(source, visible);
+      refreshClaimableStatuses(nowFor(state));
+    });
+  }
+
+  function refreshClaimableStatuses(now) {
+    if (!detailsDialog.open) return;
+    const notice = detailsDialog.querySelector("[data-claimable-source]");
+    if (!notice) return;
+    const source = state.sources.find((record) => record.id === notice.dataset.claimableSource);
+    const orderStatus = !source ? "原单已移除" : source.claimId ? "原单已被抢" : source.expiresAt <= now ? "原单已过期" : "";
+    if (notice.textContent !== orderStatus) notice.textContent = orderStatus;
+    for (const badge of detailsDialog.querySelectorAll("[data-listing-status]")) {
+      const active = isListingActive(state, badge.dataset.listingStatus);
+      badge.classList.toggle("badge-active", active);
+      badge.classList.toggle("badge-inactive", !active);
+      const label = active ? "在售" : "已下架";
+      if (badge.textContent !== label) badge.textContent = label;
+    }
+  }
+
+  function openClaimableListingDetail(trigger, id) {
+    const listing = merchantListings[id];
+    if (!listing) return;
+    byId("listing-details-heading").textContent = `${products[listing.product].name} · 商品详情`;
+    const body = byId("listing-details-body");
+    body.innerHTML = claimableListingDetails(listing);
+    showDialog(listingDetailsDialog, trigger);
     body.scrollTop = 0;
   }
 
@@ -616,6 +674,8 @@
       const source = state.sources.find((record) => record.id === id);
       openDetails("原订单详情", sourceDetails(source, nowFor(state)), button);
     },
+    "claimable-products": openClaimableProducts,
+    "claimable-listing-detail": openClaimableListingDetail,
     logistics: (button, id) => {
       const order = state.orders.find((record) => record.id === id);
       const { number, carrier, shippedAt } = order.shipping;
