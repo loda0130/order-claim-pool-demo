@@ -100,8 +100,6 @@ globalThis.ClaimData = (() => {
     c: { DE: 229, FR: 269, ES: 319, IT: 299 },
     d: { DE: 179, FR: 229, ES: 279, IT: 249 },
   };
-  const demoPresale = { startsAt: "2026-12-01T09:00:00+08:00", endsAt: "2026-12-20T18:00:00+08:00" };
-  const presaleByListing = { "83210001": demoPresale, "83210002": demoPresale };
   const demoStock = {
     "83210001": { white: 0, blue: 1, sage: 8 }, "83220001": { white: 6, blue: 3 },
     "83210002": { ivory: 1, blush: 4 }, "83220002": { ivory: 5, blush: 2 },
@@ -113,7 +111,7 @@ globalThis.ClaimData = (() => {
   const demoOffShelfSku = { "83210002": "blush" };
   const merchantListings = Object.fromEntries(listingSamples.map(([id, shop, product, image, options, salePrice]) => [
     id, {
-      id, shop, product, image, skus: options, detail: `detail-${product}`, presale: presaleByListing[id],
+      id, shop, product, image, skus: options, detail: `detail-${product}`,
       salePrice, currency: "EUR", shippingFees: demoShippingByShop[shop],
       skuAvailability: Object.fromEntries(options.map((sku) => [sku, { stock: demoStock[id]?.[sku], active: demoOffShelfSku[id] !== sku }])),
     },
@@ -164,6 +162,7 @@ globalThis.ClaimData = (() => {
     "DEMO-S026": [100, 0],
     "DEMO-S027": [0, 225],
     "DEMO-S028": [50, 0],
+    "DEMO-S029": [150, 100],
   };
 
   function withSourceDetails(source, historical = false) {
@@ -171,12 +170,20 @@ globalThis.ClaimData = (() => {
     const gross = source.items.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
     const [coupon, promotion] = historical ? [0, 0] : sourceDiscounts[source.id] ?? [0, 0];
     const discounts = source.discounts ?? { coupon, promotion };
-    return {
+    return withDeliveryDetails({
       ...source,
       destination: source.destination ?? { region, city, district, postalCode },
       discounts,
       income: source.income ?? gross - discounts.coupon - discounts.promotion,
       matches: source.matches ?? matchesBySku[source.items[0]?.sku] ?? {},
+    });
+  }
+
+  function withDeliveryDetails(source) {
+    return {
+      ...source,
+      dispatchBy: source.dispatchBy ?? source.shipBy - 2 * HOUR,
+      destination: { streetAddress: "示例街 18 号", ...source.destination },
     };
   }
 
@@ -223,6 +230,11 @@ globalThis.ClaimData = (() => {
   const sampleSources = (now) => makeSources(samples, now);
   const additionalCountrySources = (now) => makeSources(countrySamples, now);
 
+  function profitableSampleSource(now) {
+    const [source] = makeSources([[29, "cup", "FR", 24, [["white", 1450, 2]]]], now);
+    return { ...source, matches: { "83210001": 99, "83220001": 97 } };
+  }
+
   function makeSources(records, now) {
     return records.map(([number, product, country, hoursLeft, items, orderStatus], index) => {
       const expiresAt = now + Math.round(hoursLeft * HOUR);
@@ -243,7 +255,7 @@ globalThis.ClaimData = (() => {
 
   return {
     HOUR, shops, countries, originalOrderNumber, newClaimOrderNumber,
-    products, skus, merchantListings, sizeCharts, withSourceDetails, withDemoListingMatches, randomizeDemoQuantity,
-    sampleSources, additionalCountrySources,
+    products, skus, merchantListings, sizeCharts, withSourceDetails, withDeliveryDetails, withDemoListingMatches, randomizeDemoQuantity,
+    sampleSources, additionalCountrySources, profitableSampleSource,
   };
 })();

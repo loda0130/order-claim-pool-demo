@@ -23,18 +23,23 @@ globalThis.ClaimViews = (() => {
   const stamp = (at) => `${date(at)} ${time(at)}`;
   const countryText = (code) => `${countries[code]} ${code}`;
 
-  function fulfillmentDeadlineText(at, now) {
+  function fulfillmentDeadlineText(at, now, action) {
     const minutes = Math.ceil((at - now) / 60000);
-    if (minutes <= 0) return "发货及物流上网时限已过";
+    if (minutes <= 0) return `${action || "发货及物流上网"}时限已过`;
     const days = Math.floor(minutes / 1440);
     const hours = Math.floor(minutes % 1440 / 60);
     const remainder = minutes % 60;
     const duration = [days && `${days} 天`, hours && `${hours} 小时`, remainder && `${remainder} 分钟`].filter(Boolean).join(" ");
-    return `请在 ${duration}内发货并完成物流上网`;
+    return `请在 ${duration}内${action || "发货并完成物流上网"}`;
   }
 
-  function fulfillmentDeadline(at, now) {
-    return `<span class="fulfillment-deadline" data-fulfillment-by="${at}" title="截止时间 ${stamp(at)}">${fulfillmentDeadlineText(at, now)}</span>`;
+  function fulfillmentDeadline(at, now, action = "") {
+    return `<span class="fulfillment-deadline" data-fulfillment-by="${at}" data-fulfillment-action="${action}" title="截止时间 ${stamp(at)}">${fulfillmentDeadlineText(at, now, action)}</span>`;
+  }
+
+  function poolFulfillmentDeadlines(source, now) {
+    return fulfillmentDeadline(source.dispatchBy, now, "发货")
+      + fulfillmentDeadline(source.shipBy, now, "完成物流上网");
   }
 
   function countdown(at, now) {
@@ -68,8 +73,7 @@ globalThis.ClaimViews = (() => {
     orders: [
       ["order", "子订单号", "输入子订单号"], ["shop", "商家名称", "输入商家名称"],
       ["status", "发货状态", Object.entries(statuses)],
-      ["sale", "商品销售类型", [["presale", "预售"], ["regular", "现货"]]],
-      ["presale", "预售订单", yesNoOptions], ["claim", "抢单订单", yesNoOptions],
+      ["claim", "抢单订单", yesNoOptions],
     ],
     pending: [
       ["source", "原订单号", "输入原订单号"], ["merchant", "原商家", "输入原商家"],
@@ -90,9 +94,8 @@ globalThis.ClaimViews = (() => {
           : `<input type="search" name="${key}" placeholder="${options}">`;
       return `<label class="field">${label}${control}</label>`;
     });
-    const visibleCount = mode === "orders" ? controls.length : 4;
-    const additional = controls.slice(visibleCount).join("");
-    return `<div class="filter-grid">${controls.slice(0, visibleCount).join("")}</div>
+    const additional = controls.slice(4).join("");
+    return `<div class="filter-grid">${controls.slice(0, 4).join("")}</div>
       <div class="filter-actions"><button class="button button-primary" type="submit">查询</button>
       <button class="button button-secondary" type="reset">重置</button></div>
       ${additional ? `<details class="more-filters"><summary>更多筛选</summary><div class="filter-grid">${additional}</div></details>` : ""}`;
@@ -128,11 +131,8 @@ globalThis.ClaimViews = (() => {
   }
 
   function filterOpsOrder(order, filters) {
-    const presale = Boolean(merchantListings[order.listingId]?.presale);
     return includes(order.number, filters.order) && includes(shops[order.shop].name, filters.shop)
-      && equals(order.status, filters.status) && equals(presale ? "presale" : "regular", filters.sale)
-      && equals(presale ? "yes" : "no", filters.presale)
-      && equals(isClaimOrder(order) ? "yes" : "no", filters.claim);
+      && equals(order.status, filters.status) && equals(isClaimOrder(order) ? "yes" : "no", filters.claim);
   }
 
   const sub = (value) => `<span class="record-id">${value}</span>`;
@@ -141,17 +141,6 @@ globalThis.ClaimViews = (() => {
   const imagePath = (image) => `./assets/claim/${image}.png${assetVersion}`;
   const thumbnail = (image, size = 42) => `<img class="thumbnail" src="${imagePath(image)}" alt="" width="${size}" height="${size}">`;
 
-  function listingPresale(listing) {
-    if (!listing?.presale) return "";
-    return `<div class="listing-presale"><span class="badge badge-pending">预售</span>${presalePeriod(listing)}</div>`;
-  }
-
-  function presalePeriod(listing) {
-    if (!listing?.presale) return "";
-    const { startsAt, endsAt } = listing.presale;
-    return `<span class="presale-period" aria-label="预售起止时间"><time datetime="${startsAt}">${stamp(Date.parse(startsAt))}</time>
-      <span>至</span> <time datetime="${endsAt}">${stamp(Date.parse(endsAt))}</time></span>`;
-  }
   const skuNames = (lines) => lines.map((line) => `${skus[line.sku].name} × ${line.quantity}`).join("、");
   const numeric = (value) => `<td class="numeric">${value}</td>`;
   const columns = (labels) => labels.map((column) => {
@@ -159,10 +148,10 @@ globalThis.ClaimViews = (() => {
     return `<th scope="col" class="${className}">${label}</th>`;
   }).join("");
 
-  function productCell(productId, lines, { productCode, image = products[productId].image, listing, showCategory = true } = {}) {
+  function productCell(productId, lines, { productCode, image = products[productId].image, showCategory = true } = {}) {
     const product = products[productId];
     return `<div class="item-cell">${thumbnail(image)}<div>
-      <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${listingPresale(listing)}${sub(skuNames(lines))}
+      <span class="record-name">${product.name}</span>${productCode ? sub(`商品 ID ${productCode}`) : ""}${sub(skuNames(lines))}
       ${showCategory ? sub(product.category.join(" › ")) : ""}</div></div>`;
   }
 
@@ -333,19 +322,18 @@ globalThis.ClaimViews = (() => {
 
   function matchingPriceCell(offer) {
     const { source: { country: destination }, listing } = offer;
-    const prices = listingPrices(listing, destination);
-    const entries = [["德国销售价格", prices.germanPrice], ["德国运费", prices.germanShipping]];
-    if (destination !== "DE") {
-      const country = countries[destination];
-      entries.push([`${country}运费`, prices.destinationShipping], [`${country}销售价格`, prices.destinationPrice]);
-    }
+    const { destinationPrice } = listingPrices(listing, destination);
+    const country = countries[destination] ?? "目的国";
+    return `<td><dl class="match-price"><dt>${country}商品金额（单价）</dt><dd>${destinationPrice}</dd>
+      ${profitLossEntry(offer)}</dl></td>`;
+  }
+
+  function profitLossEntry(offer) {
     const profitLoss = profitLossAmount(offer);
     const display = Number.isSafeInteger(profitLoss)
-      ? `${profitLoss > 0 ? "+" : ""}${money(profitLoss, listing.currency)}` : "—";
-    return `<td><dl class="match-price">${entries.map(([label, amount]) =>
-      `<dt>${label}</dt><dd>${amount}</dd>`).join("")}
-      <dt class="match-profit" title="按原单收入减去目的国销售价格乘以件数估算">盈亏金额</dt>
-      <dd class="match-profit" data-profit-loss="${Math.sign(profitLoss)}">${display}</dd></dl></td>`;
+      ? money(profitLoss, offer.listing.currency) : "—";
+    return `<dt class="match-profit" title="订单金额 − 目的国单件商品金额 × 件数">盈亏金额（总）</dt>
+      <dd class="match-profit" data-profit-loss="${Math.sign(profitLoss)}">${display}</dd>`;
   }
 
   function tableHead(mode) {
@@ -375,12 +363,12 @@ globalThis.ClaimViews = (() => {
     const { source, listing, similarity } = offer;
     return `<tr><td>${originalSkuSummary(offer, true)}</td>
       <td><div class="item-cell">${thumbnail(listing.image, 50)}<div>
-        <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}${listingPresale(listing)}
+        <strong>${similarity}%</strong>${sub(`商品 ID ${listing.id}`)}
         ${button("对比图片", "compare-images", source.id)}
       </div></div></td>
       ${matchingPriceCell(offer)}
       <td class="destination-cell">${destinationText(source)}</td>
-      <td>${deadline(source.expiresAt, now)}${fulfillmentDeadline(source.shipBy, now)}</td>
+      <td>${deadline(source.expiresAt, now)}${poolFulfillmentDeadlines(source, now)}</td>
       ${actionCell(button("查看详情", "pool-detail", source.id), button("立即抢单", "claim", source.id, "primary"))}</tr>`;
   }
 
@@ -406,27 +394,36 @@ globalThis.ClaimViews = (() => {
     const image = order.listingId ? skus[order.items[0].sku].image : undefined;
     return `<tr><td class="selection-cell">${pending ? selectionBox(order.id, `选择 ${order.number}`, selected) : ""}</td>
       <td><span class="record-name">${order.number}</span>${sub(stamp(order.claimedAt))}</td>
-      <td>${productCell(order.product, order.items, { productCode, image, listing: merchantListings[order.listingId], showCategory: false })}</td><td>${countryText(order.country)}</td>
+      <td>${productCell(order.product, order.items, { productCode, image, showCategory: false })}</td><td>${countryText(order.country)}</td>
       ${amountCell(order.items, order.currency)}<td class="shipping-cell">${statusCell(order, true)}${pending ? fulfillmentDeadline(order.shipBy, now) : ""}
       ${order.refund ? sub(`模拟退款 · ${order.refund}`) : ""}</td><td>${settlementCell(order)}</td>${actionCell(...mineActions(order))}</tr>`;
   }
 
-  function appPoolCard({ source, original, listing, similarity }, now) {
+  function appPoolCard(offer, now) {
+    const { source, original, listing, similarity } = offer;
     const product = products[source.product];
     const sku = skus[original.sku];
+    const prices = listingPrices(listing, source.country);
+    const { region, city, district, streetAddress, postalCode } = source.destination;
+    const address = [region, city, district, streetAddress].filter(Boolean).map(escapeText).join(" · ");
     return `<article class="app-order-card">
       <header class="app-card-header">
         <span class="app-destination">${countryText(source.country)}</span>
         <span class="app-countdown">剩余 ${deadline(source.expiresAt, now)}</span>
       </header>
-      <div class="app-product">${skuPreviewButton(source, original.sku, thumbnail(sku.image, 68))}
-        <div><h3>${product.name}</h3><span>${sku.name} · ${orderQuantity(original.quantity)}</span></div>
+      <div class="app-product app-pool-product">${skuPreviewButton(source, original.sku, thumbnail(sku.image, 160))}
+        <div class="app-pool-info">
+          <h3>${product.name}</h3><span>${sku.name} · ${orderQuantity(original.quantity)}</span>
+          <div class="app-match"><span>相似度 <strong>${similarity}%</strong></span>${sub(`商品 ID ${listing.id}`)}</div>
+          ${orderAmount(source)}
+          <dl class="app-pool-prices">
+            <dt>商品金额（单件）</dt><dd>${prices.destinationPrice}</dd>
+            ${profitLossEntry(offer)}
+          </dl>
+        </div>
       </div>
-      <div class="app-card-metrics">
-        ${orderAmount(source)}
-        <div class="app-match"><span>相似度 <strong>${similarity}%</strong></span>${sub(`商品 ID ${listing.id}`)}${listingPresale(listing)}</div>
-      </div>
-      ${fulfillmentDeadline(source.shipBy, now)}
+      <div class="app-pool-address"><strong>配送地址</strong> ${countryText(source.country)} · ${address} · 邮编 ${escapeText(postalCode)}</div>
+      <div class="app-pool-deadlines">${poolFulfillmentDeadlines(source, now)}</div>
       <footer class="app-card-actions">${button("对比图片", "compare-images", source.id)}${button("查看详情", "pool-detail", source.id)}
         ${button("立即抢单", "claim", source.id, "primary")}</footer>
     </article>`;
@@ -443,7 +440,7 @@ globalThis.ClaimViews = (() => {
       </header>
       <div class="app-product">${thumbnail(image, 64)}<div><h3>${product.name}</h3>
         <span>${skuNames(order.items)} · ${countryText(order.country)}</span>
-        ${sub(`商品 ID ${order.listingId ?? product.id}`)}${listingPresale(listing)}</div>
+        ${sub(`商品 ID ${order.listingId ?? product.id}`)}</div>
       </div>
       <div class="app-card-metrics">
         <div><span class="app-caption">承接金额</span><strong class="app-price">${money(totals(order.items).amount, order.currency)}</strong></div>
@@ -511,7 +508,6 @@ globalThis.ClaimViews = (() => {
   function opsOrderRow(order, sources) {
     const product = products[order.product];
     const amount = totals(order.items);
-    const listing = merchantListings[order.listingId];
     // The sample shows a three-day gap. The demo only stores the tracking deadline.
     const demoDispatchBy = order.shipBy - 3 * 24 * HOUR;
     return `<tr class="ops-order-summary"><td colspan="8"><div class="ops-order-meta">
@@ -522,10 +518,7 @@ globalThis.ClaimViews = (() => {
     </div></td></tr>
     <tr>
       <td class="ops-order-number">
-        <div class="ops-order-badges"${!isClaimOrder(order) && !listing?.presale ? " hidden" : ""}>
-          ${isClaimOrder(order) ? '<span class="badge">抢单订单</span>' : ""}
-          ${listing?.presale ? '<span class="badge">预售订单</span>' : ""}
-        </div>
+        ${isClaimOrder(order) ? '<div class="ops-order-badges"><span class="badge">抢单订单</span></div>' : ""}
         <span class="record-name">${order.number}</span>
         <div class="ops-order-deadlines">
           ${orderDeadline("最晚发货日", demoDispatchBy)}
@@ -533,7 +526,7 @@ globalThis.ClaimViews = (() => {
         </div>
       </td>
       <td>${shops[order.shop].name}</td>
-      <td><strong>${order.listingId ?? product.id}</strong>${presalePeriod(listing)}</td>
+      <td><strong>${order.listingId ?? product.id}</strong></td>
       <td><div class="item-cell">${thumbnail(skus[order.items[0].sku].image)}<span>${product.name}</span></div></td>
       <td>${order.items.map(({ sku }) => skus[sku].name).join("、")}</td>
       ${numeric(`${amount.quantity} 件`)}${numeric(money(amount.amount, order.currency))}
@@ -609,7 +602,7 @@ globalThis.ClaimViews = (() => {
     const { coupon, promotion } = source.discounts;
     return originalSkuSummary(offer) + detailsList([
       ["原订单号", originalOrderNumber(source)], ["目的地", destinationText(source)], ["本店匹配商品 ID", listing.id],
-      ["抢单截止时间", stamp(source.expiresAt)], ["发货及物流上网", fulfillmentDeadline(source.shipBy, now)],
+      ["抢单截止时间", stamp(source.expiresAt)], ["履约时效", poolFulfillmentDeadlines(source, now)],
       ["优惠券抵扣", money(coupon, source.currency)], ["活动优惠", money(promotion, source.currency)],
     ]);
   }
@@ -635,7 +628,7 @@ globalThis.ClaimViews = (() => {
     if (!merchant) entries.push(["最晚上网时间", stamp(order.shipBy)]);
     else if (order.status === "pending") entries.push(["发货及物流上网", fulfillmentDeadline(order.shipBy, merchantNow)]);
     entries.push(["履约状态", statusCell(order)]);
-    if (order.listingId) entries.push(["承接商品 ID", order.listingId + listingPresale(merchantListings[order.listingId])]);
+    if (order.listingId) entries.push(["承接商品 ID", order.listingId]);
     if (order.refund) entries.push(["模拟退款", order.refund]);
     const allocations = sources ? detailTable("原单分配明细", ["原订单", "原商家 / 负责人", "SKU / 规格",
       ["数量", "numeric"], ["收入金额", "numeric"]],
@@ -647,8 +640,8 @@ globalThis.ClaimViews = (() => {
 
   return {
     statuses, myTabs, opsTabs, money, date,
-    stamp, countryText, countdown, fulfillmentDeadline, fulfillmentDeadlineText, filterForm, filterPool,
-    filterMine, filterSources, filterClaimed, filterOpsOrder, sub, escapeText, listingPresale,
+    stamp, countryText, countdown, poolFulfillmentDeadlines, fulfillmentDeadlineText, filterForm, filterPool,
+    filterMine, filterSources, filterClaimed, filterOpsOrder, sub, escapeText,
     thumbnail, destinationText, originalSkuSummary, skuChoices, comparisonDetails,
     skuImagePreview, tableHead, poolRow, reminderItems, mineRow, appPoolCard, appMineCard,
     sourceRow, claimableSourceSummary, claimableProductTable, claimableListingDetails, claimedRow, opsOrderRow, detailsList, itemDetails, poolDetails,

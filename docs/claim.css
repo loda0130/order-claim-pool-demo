@@ -96,16 +96,6 @@
   line-height: 1.4;
 }
 .ops-order-deadline time { display: block; }
-.listing-presale { margin-top: 5px; }
-.presale-period {
-  display: block;
-  margin-top: 3px;
-  color: var(--color-muted);
-  font-size: var(--font-small);
-  line-height: 1.45;
-}
-.presale-period time { display: block; }
-.presale-period time:last-child { display: inline-block; }
 .claim-table .product-column { width: 25%; }
 .claim-table[data-mode="pool"] .product-column { width: 27%; }
 .claim-table[data-mode="pool"] .similar-column { width: 17%; }
@@ -128,8 +118,8 @@
   color: var(--color-text);
   font-weight: var(--weight-emphasis);
 }
-.match-price [data-profit-loss="1"] { color: var(--color-success); }
-.match-price [data-profit-loss="-1"] { color: var(--color-danger); }
+.match-profit[data-profit-loss="1"] { color: var(--color-danger); }
+.match-profit[data-profit-loss="-1"] { color: var(--color-success); }
 .claim-table[data-mode="claimed"] .product-column { width: 21%; }
 .claim-table[data-mode="expired"] .product-column { width: 22%; }
 .claim-table:is([data-mode="pending"], [data-mode="expired"]) th.numeric { width: 114px; }

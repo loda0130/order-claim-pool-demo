@@ -2,8 +2,8 @@ globalThis.ClaimModel = (() => {
   "use strict";
 
   const {
-    additionalCountrySources, HOUR, merchantListings, newClaimOrderNumber, randomizeDemoQuantity, sampleSources,
-    shops, skus, withDemoListingMatches, withSourceDetails,
+    additionalCountrySources, HOUR, merchantListings, newClaimOrderNumber, profitableSampleSource, randomizeDemoQuantity, sampleSources,
+    shops, skus, withDeliveryDetails, withDemoListingMatches, withSourceDetails,
   } = globalThis.ClaimData;
 
   const entryReasons = new Set(["商家主动无法发货", "发货超时"]);
@@ -71,7 +71,8 @@ globalThis.ClaimModel = (() => {
     const template = matches[Math.floor(Math.random() * matches.length)];
     const { claimId, ...sample } = randomizeDemoQuantity(template.source, template.original);
     return enterPool(state, {
-      ...sample, id: unusedOrderNumber(state), addedAt: now, paidAt: now - HOUR, shipBy: now + 28 * HOUR,
+      ...sample, id: unusedOrderNumber(state), addedAt: now, paidAt: now - HOUR,
+      dispatchBy: now + 26 * HOUR, shipBy: now + 28 * HOUR,
     });
   }
 
@@ -125,6 +126,13 @@ globalThis.ClaimModel = (() => {
     }
     if (state.dataVersion < 6) {
       state = { ...state, dataVersion: 6, sources: state.sources.map(withDemoListingMatches) };
+    }
+    if (state.dataVersion < 7) {
+      state = { ...state, dataVersion: 7, sources: state.sources.map(withDeliveryDetails) };
+    }
+    if (state.dataVersion < 8) {
+      state = enterPool(state, { ...profitableSampleSource(now), id: unusedOrderNumber(state) }).state;
+      state = { ...state, dataVersion: 8 };
     }
     if (state.orders.every((order) => order.number)) return state;
 

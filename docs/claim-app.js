@@ -8,7 +8,7 @@
   } = globalThis.ClaimModel;
   const {
     appMineCard, appPoolCard, claimableListingDetails, claimableProductTable, claimableSourceSummary, claimedRow, comparisonDetails, countdown, countryText,
-    detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool, fulfillmentDeadline, fulfillmentDeadlineText,
+    detailsList, escapeText, filterClaimed, filterForm, filterMine, filterPool, poolFulfillmentDeadlines, fulfillmentDeadlineText,
     filterOpsOrder, filterSources, mineRow, myTabs, opsOrderRow, opsTabs, orderDetails, originalSkuSummary, poolDetails, poolRow, reminderItems, skuChoices,
     skuImagePreview, sourceDetails, sourceRow, stamp, sub, tableHead,
   } = globalThis.ClaimViews;
@@ -23,7 +23,7 @@
     pool: { title: "商家抢单池", section: "商家中心", heading: "可抢订单", description: "仅显示本店有同款商品匹配的订单。" },
     mine: { title: "我的抢单", section: "商家中心", heading: "承接订单", description: "查看本店承接的商品和履约进度。" },
     ops: { title: "运营抢单池", section: "运营中心", description: "查看待抢订单、追溯承接关系和过期处理。" },
-    orders: { title: "运营订单列表", section: "订单管理", heading: "订单明细", description: "按子订单查看承接商品、发货状态和预售时间。" },
+    orders: { title: "运营订单列表", section: "订单管理", heading: "订单明细", description: "按子订单查看承接商品、发货状态和履约时限。" },
   };
   const filters = byId("view-filters");
   const shopSelect = byId("shop-select");
@@ -351,7 +351,7 @@
       timer.dataset.urgent = at - now <= HOUR;
     }
     for (const timer of document.querySelectorAll("[data-fulfillment-by]")) {
-      const message = fulfillmentDeadlineText(Number(timer.dataset.fulfillmentBy), now);
+      const message = fulfillmentDeadlineText(Number(timer.dataset.fulfillmentBy), now, timer.dataset.fulfillmentAction);
       if (timer.textContent !== message) timer.textContent = message;
     }
     if (byId("demo-controls").open) byId("demo-clock").textContent = `当前演示时间 ${stamp(now)}`;
@@ -631,7 +631,7 @@
   function displayClaim(offer, sku) {
     const { source, listing } = offer;
     byId("claim-product").innerHTML = originalSkuSummary(offer)
-      + fulfillmentDeadline(source.shipBy, nowFor(state));
+      + poolFulfillmentDeadlines(source, nowFor(state));
     byId("claim-listing").textContent = `${products[listing.product].name} · 商品 ID ${listing.id}`;
     skuRows.innerHTML = skuChoices(listing, sku, offer.original.quantity);
   }
